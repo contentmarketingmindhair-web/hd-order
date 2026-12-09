@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFC400">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="HD Order">
+<title>บันทึกออเดอร์ HD Expert</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ====== PIN ====== -->
+<div class="gate hide" id="gate">
+  <div class="gate-card">
+    <div class="logo big">HD</div>
+    <h2>HD Expert</h2>
+    <p>ใส่รหัส PIN ของทีมเพื่อเข้าใช้งาน</p>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="รหัส PIN">
+    <button class="btn wide" id="pinBtn">เข้าใช้งาน</button>
+    <div class="err" id="pinErr"></div>
+  </div>
+</div>
+
+<header>
+  <div class="hwrap">
+    <div class="brand">
+      <div class="logo">HD</div>
+      <div class="bt"><h1>HD Expert</h1><p>บันทึกการรับออเดอร์ช่องทางออนไลน์</p></div>
+      <div class="hello" id="hello"></div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <span class="pill" id="pill"></span>
+      <button class="tab on" id="tabNew" data-tab="form">บันทึกออเดอร์</button>
+      <button class="tab" id="tabEdit" data-tab="search">แก้ไขย้อนหลัง</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ====== ฟอร์ม ====== -->
+  <section id="formView" class="view">
+    <div class="editing" id="editBanner">
+      <div>✏️ กำลังแก้ไขออเดอร์ <b id="editId"></b></div>
+      <button class="btn ghost sm" id="cancelEdit">ยกเลิก</button>
+    </div>
+
+    <div class="card">
+      <label class="lbl"><span class="n">1</span>ชื่อแอดมิน</label>
+      <div class="chips" id="admins"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    </div>
+
+    <div class="card">
+      <label class="lbl" for="dateBtn"><span class="n">2</span>วันที่รับออเดอร์</label>
+      <input type="hidden" id="date">
+      <button type="button" class="field datebtn" id="dateBtn"><span id="dateText">เลือกวันที่</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+      <div class="cal hide" id="cal"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <label class="lbl" for="name"><span class="n">3</span>ชื่อลูกค้า</label>
+        <input class="field" type="text" id="name" placeholder="ชื่อ-นามสกุล / ชื่อร้าน" autocomplete="off">
+      </div>
+      <div class="card">
+        <label class="lbl" for="phone"><span class="n">4</span>เบอร์โทรลูกค้า</label>
+        <input class="field" type="tel" id="phone" inputmode="numeric" maxlength="12" placeholder="08x-xxx-xxxx" autocomplete="off">
+        <div class="err" id="phoneErr">เบอร์โทรต้องเป็นตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="lbl" for="address"><span class="n">5</span>ที่อยู่</label>
+      <textarea class="field" id="address" rows="3" placeholder="บ้านเลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" autocomplete="off"></textarea>
+    </div>
+
+    <div class="card">
+      <label class="lbl"><span class="n">6</span>ช่องทางการรับออเดอร์</label>
+      <div class="chips two" id="channels"></div>
+    </div>
+
+    <div class="card">
+      <label class="lbl"><span class="n">7</span>สินค้าและจำนวน</label>
+      <div id="products"><div class="sk tall"></div><div class="sk tall"></div><div class="sk tall"></div></div>
+    </div>
+  </section>
+
+  <!-- ====== ค้นหา/แก้ไข ====== -->
+  <section id="searchView" class="view hide">
+    <div class="card">
+      <label class="lbl" for="q">ค้นหาจากชื่อลูกค้า เบอร์โทร หรือเลขพัสดุ</label>
+      <div class="srow">
+        <div class="qwrap">
+          <svg class="qicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="field" type="search" id="q" placeholder="เช่น สมชาย / 0812" autocomplete="off">
+          <div class="sugg hide" id="sugg"></div>
+        </div>
+        <button class="btn sm" id="searchBtn">ค้นหา</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </section>
+</main>
+
+<div class="bar" id="bar">
+  <div class="bar-in">
+    <div class="tot"><span id="count">ยังไม่ได้เลือกสินค้า</span><div><b id="total">0</b><em>บาท</em></div></div>
+    <button class="btn" id="saveBtn">บันทึก</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
