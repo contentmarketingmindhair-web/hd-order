@@ -169,7 +169,7 @@ function resetForm(){
   state.channel = ''; refreshChips('channels','channel');
   CFG.products.forEach(p => setQty(p.id, 0));
   if (ME && ME.role === 'admin') setAdminChips(ME.who);
-  state.editId = ''; state.editOrder = null; $('editBanner').classList.remove('show'); $('ordX').classList.add('hide');
+  state.editId = ''; state.editOrder = null; $('editBanner').classList.remove('show'); $('ordX').classList.add('hide'); $('cxCard').classList.add('hide');
   $('saveBtn').textContent = 'บันทึก';
 }
 async function save(){
@@ -268,8 +268,13 @@ function renderOrdX(){
   const cx = o.status === 'ยกเลิก';
   $('ordX').classList.remove('hide');
   $('ordXSt').innerHTML = 'สถานะ: ' + statusTag(o) + (cx && o.returnNote ? ' <small>(' + esc(o.returnNote) + ')</small>' : '');
+  $('cxCard').classList.remove('hide');
   $('cxBtn').classList.toggle('hide', cx || o.status === 'จัดส่งแล้ว');
   $('rsBtn').classList.toggle('hide', !cx);
+  $('cxCard').querySelector('b').textContent = cx ? 'ออเดอร์นี้ถูกยกเลิกแล้ว' : o.status === 'จัดส่งแล้ว' ? 'ออเดอร์นี้จัดส่งแล้ว' : 'ลูกค้ายกเลิกออเดอร์นี้?';
+  $('cxCardTxt').textContent = cx ? ('เหตุผล: ' + (o.returnNote || '-') + ' · กดกู้คืนถ้ายกเลิกผิด')
+    : o.status === 'จัดส่งแล้ว' ? 'ยกเลิกไม่ได้ ถ้าลูกค้าไม่รับของ ให้ฝ่ายโลจิสบันทึกเป็น "ตีกลับ"'
+    : 'กดปุ่มนี้ แล้วใส่เหตุผลได้ถ้ามี ออเดอร์จะไม่ถูกส่งของและไม่นับค่าคอม (กู้คืนได้ภายหลัง)';
 }
 function histRow(h, withName){
   const k = h.action === 'สร้าง' ? 'a-new' : h.action === 'แก้ไข' ? 'a-edit' : h.action === 'ยกเลิก' ? 'a-cx' : 'a-rs';
@@ -293,10 +298,13 @@ async function loadHistory(){
   } catch(e) { $('histList').innerHTML = '<div class="empty">โหลดประวัติไม่สำเร็จ: '+esc(e.message)+'</div>'; }
 }
 $('histRef').onclick = loadHistory;
-$('cxBtn').onclick = () => { $('cxId').textContent = state.editId; $('cxReason').value = ''; $('cxModal').classList.remove('hide'); setTimeout(() => $('cxReason').focus(), 50); };
+$('cxQuick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('cxReason').value = b.textContent; $('cxErr').style.display = 'none'; } });
+$('cxReason').addEventListener('input', () => { $('cxErr').style.display = 'none'; });
+$('cxBtn').onclick = () => { $('cxId').textContent = state.editId; $('cxReason').value = ''; $('cxErr').style.display = 'none'; $('cxModal').classList.remove('hide'); setTimeout(() => $('cxReason').focus(), 50); };
 $('cxNo').onclick = () => $('cxModal').classList.add('hide');
 $('cxModal').addEventListener('click', e => { if (e.target === $('cxModal')) $('cxModal').classList.add('hide'); });
 $('cxYes').onclick = async () => {
+  const reason = $('cxReason').value.trim();
   const b = $('cxYes'), id = state.editId; b.disabled = true; b.textContent = 'กำลังยกเลิก...';
   try {
     await api('cancelOrder', id, ME ? ME.who : '', $('cxReason').value.trim());

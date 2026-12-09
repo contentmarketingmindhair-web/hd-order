@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209f">
+<link rel="stylesheet" href="style.css?v=20261209g">
 </head>
 <body>
 
@@ -57,8 +57,6 @@
     <div class="ordx hide" id="ordX">
       <div class="ordx-top">
         <span id="ordXSt"></span>
-        <button type="button" class="btn sm danger" id="cxBtn">ยกเลิกออเดอร์</button>
-        <button type="button" class="btn sm ghost hide" id="rsBtn">กู้คืนออเดอร์</button>
       </div>
       <div class="ordx-h" id="ordHist"></div>
     </div>
@@ -108,6 +106,15 @@
     </div>
     </div>
     </div>
+
+    <!-- ยกเลิก/กู้คืน (แสดงเฉพาะตอนแก้ไขออเดอร์) -->
+    <div class="card cxcard hide" id="cxCard">
+      <div class="cxcard-in">
+        <div><b>ลูกค้ายกเลิกออเดอร์นี้?</b><p class="hint" id="cxCardTxt">กดปุ่มนี้ แล้วใส่เหตุผลได้ถ้ามี ออเดอร์จะไม่ถูกส่งของและไม่นับค่าคอม (กู้คืนได้ภายหลัง)</p></div>
+        <button type="button" class="btn sm danger" id="cxBtn">ยกเลิกออเดอร์</button>
+        <button type="button" class="btn sm ghost hide" id="rsBtn">กู้คืนออเดอร์</button>
+      </div>
+    </div>
   </section>
 
   <!-- ====== ค้นหา/แก้ไข ====== -->
@@ -134,8 +141,11 @@
   <div class="modal hide" id="cxModal">
     <div class="modal-box">
       <h3>ยกเลิกออเดอร์ <span id="cxId"></span>?</h3>
-      <p class="hint">ข้อมูลออเดอร์จะยังอยู่ในระบบ แต่จะไม่ถูกส่งของและไม่นับค่าคอม กู้คืนได้ภายหลัง</p>
-      <input class="field" id="cxReason" placeholder="เหตุผล (เช่น ลูกค้าเปลี่ยนใจ)" autocomplete="off">
+      <p class="hint">ข้อมูลออเดอร์จะยังอยู่ในระบบ แต่จะไม่ถูกส่งของและไม่นับค่าคอม กู้คืนได้ภายหลัง และจะขึ้นในประวัติให้ทุกคนเห็น</p>
+      <label class="lbl" for="cxReason">เหตุผลที่ลูกค้ายกเลิก (ไม่บังคับ)</label>
+      <div class="cxq" id="cxQuick"><button type="button">ลูกค้าแจ้งยกเลิก</button><button type="button">ลูกค้าเปลี่ยนใจ</button><button type="button">สั่งซ้ำ</button><button type="button">ติดต่อลูกค้าไม่ได้</button></div>
+      <input class="field" id="cxReason" placeholder="พิมพ์เหตุผล หรือแตะตัวเลือกด้านบน" autocomplete="off">
+<div class="err" id="cxErr"></div>
       <div class="modal-act">
         <button type="button" class="btn ghost sm" id="cxNo">ไม่ยกเลิก</button>
         <button type="button" class="btn sm danger" id="cxYes">ยืนยันยกเลิกออเดอร์</button>
@@ -174,7 +184,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261209f"></script>
-<script src="app.js?v=20261209f"></script>
+<script src="config.js?v=20261209g"></script>
+<script src="app.js?v=20261209g"></script>
 </body>
 </html>

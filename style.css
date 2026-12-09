@@ -238,3 +238,12 @@ mark{background:var(--ym);color:inherit;border-radius:3px;padding:0 1px}
 .out{border:1.5px solid rgba(0,0,0,.25);background:rgba(255,255,255,.6);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer;margin-left:6px;font-family:inherit}
 .out.hide{display:none}
 .tag.trk{background:#111;color:#FFC400;font-family:ui-monospace,Menlo,monospace}
+.cxcard{border:1.5px solid #fecdd3;background:#fff1f2;margin-top:12px}
+.cxcard.hide{display:none}
+.cxcard-in{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cxcard-in>div{flex:1;min-width:220px}
+.cxcard-in .hint{padding:4px 0 0}
+.cxq{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cxq button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.cxq button:hover{border-color:#e11d48;color:#be123c}
+#cxErr{display:none}
