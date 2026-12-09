@@ -63,19 +63,19 @@
 </head>
 <body>
 <header><div class="wrap">
-  <div class="brand"><div class="logo">HD</div><div><h1>แดชบอร์ดค่าคอมแอดมิน</h1><p>ค่าคอม 4% ของยอดสินค้า · นับเฉพาะออเดอร์ที่จัดส่งแล้ว</p></div></div>
+  <div class="brand"><div class="logo">HD</div><div><h1 id="title">ค่าคอมแอดมิน</h1><p>ค่าคอม 4% ของยอดสินค้า · นับเฉพาะออเดอร์ที่จัดส่งแล้ว</p></div><button id="logout" style="margin-left:auto;border:0;background:rgba(255,255,255,.55);padding:6px 12px;border-radius:999px;font-weight:600;font-size:13px;cursor:pointer">ออก / เปลี่ยน PIN</button></div>
   <div class="month"><button id="prev" aria-label="เดือนก่อน">‹</button><b id="mLabel"></b><button id="next" aria-label="เดือนถัดไป">›</button></div>
 </div></header>
 
 <main>
   <div class="tiles">
-    <div class="tile hero"><span>ค่าคอมรวมเดือนนี้</span><b id="kCom">–</b><small>บาท</small></div>
+    <div class="tile hero"><span id="kComL">ค่าคอมรวมเดือนนี้</span><b id="kCom">–</b><small>บาท</small></div>
     <div class="tile"><span>ยอดขายที่จัดส่งแล้ว</span><b id="kShip">–</b><small id="kShipN"></small></div>
     <div class="tile"><span>รอจัดส่ง (ยังไม่นับค่าคอม)</span><b id="kWait">–</b><small id="kWaitN"></small></div>
     <div class="tile"><span>ตีกลับ (ไม่ได้ค่าคอม)</span><b id="kRet">–</b><small id="kRetN"></small></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="barCard">
     <h2>ค่าคอมแยกตามแอดมิน</h2>
     <p class="sub">บาท · ชี้หรือแตะแท่งเพื่อดูรายละเอียด</p>
     <div class="bars" id="bars"><div class="empty">กำลังโหลด...</div></div>
@@ -94,54 +94,48 @@
 
 <div class="tip" id="tip"></div>
 <div class="gate hide" id="gate"><div class="gate-in">
-  <div class="logo">HD</div><b>แดชบอร์ดค่าคอม</b>
+  <div class="logo">HD</div><b>ดูค่าคอมของคุณ</b><p style="margin:6px 0 0;color:#64748b;font-size:13.5px">ใส่ PIN ค่าคอมส่วนตัว (ไม่ใช่ PIN ทีม)</p>
   <input type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="รหัส PIN">
   <button id="pinBtn">เข้าใช้งาน</button><div class="gate-err" id="pinErr"></div>
 </div></div>
 
 <script>
 (() => {
-  const RATE = 0.04;
   const $ = id => document.getElementById(id);
   const fmt = n => Math.round(n).toLocaleString('th-TH');
   const fmt2 = n => n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
   const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const TH_MF=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
   const pad2 = n => String(n).padStart(2,'0');
-  let y = new Date().getFullYear(), m = new Date().getMonth(), ADMINS = [];
+  let y = new Date().getFullYear(), m = new Date().getMonth();
 
   async function api(action, ...args){
     const res = await fetch(window.HD_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action,args,pin:localStorage.getItem('hd_pin')||''})});
+      body:JSON.stringify({action,args})});
     const out = await res.json();
-    if(!out.ok){ if(/PIN/i.test(out.error||'')) showGate(true); throw new Error(out.error||'เกิดข้อผิดพลาด'); }
+    if(!out.ok){ if(/PIN|ครั้ง/.test(out.error||'')) showGate(out.error); throw new Error(out.error||'เกิดข้อผิดพลาด'); }
     return out.data;
   }
-  function showGate(bad){ $('gate').classList.remove('hide'); if(bad && localStorage.getItem('hd_pin')){ $('pinErr').textContent='รหัส PIN ไม่ถูกต้อง'; $('pinErr').style.display='block'; } }
-  async function submitPin(){ const p=$('pin').value.trim(); if(!p) return; localStorage.setItem('hd_pin',p);
-    try{ await boot(); $('gate').classList.add('hide'); }catch(e){} }
+  const PK='hd_comm_pin';
+  function showGate(msg){ $('gate').classList.remove('hide'); if(msg){ $('pinErr').textContent=msg; $('pinErr').style.display='block'; } setTimeout(()=>$('pin').focus(),50); }
+  async function submitPin(){ const p=$('pin').value.trim(); if(!p) return; localStorage.setItem(PK,p);
+    try{ await load(); $('gate').classList.add('hide'); $('pinErr').style.display='none'; $('pin').value=''; }catch(e){ localStorage.removeItem(PK); } }
+  $('logout').onclick = () => { localStorage.removeItem(PK); location.reload(); };
   $('pinBtn').onclick = submitPin; $('pin').addEventListener('keydown',e=>{ if(e.key==='Enter') submitPin(); });
 
-  async function boot(){ const cfg = await api('config'); ADMINS = cfg.admins || []; await load(); }
 
   async function load(){
     $('mLabel').textContent = TH_MF[m]+' '+(y+543);
     $('bars').innerHTML = '<div class="empty">กำลังโหลด...</div>';
-    const from = y+'-'+pad2(m+1)+'-01', to = y+'-'+pad2(m+1)+'-'+pad2(new Date(y,m+1,0).getDate());
-    const list = await api('listLogistics',{orderFrom:from, orderTo:to});
-    render(list);
+    const r = await api('commission', y+'-'+pad2(m+1), localStorage.getItem(PK)||'');
+    $('title').textContent = r.owner ? 'ค่าคอมแอดมินทุกคน' : 'ค่าคอมของ '+r.who;
+    $('kComL').textContent = r.owner ? 'ค่าคอมรวมเดือนนี้' : 'ค่าคอมของคุณเดือนนี้';
+    $('barCard').classList.toggle('hide', !r.owner);
+    render(r.rows);
   }
 
-  function render(list){
-    const by = {}; ADMINS.forEach(a => by[a] = {n:0,ship:0,shipN:0,wait:0,waitN:0,ret:0,retN:0});
-    list.forEach(o => {
-      const r = by[o.admin] || (by[o.admin] = {n:0,ship:0,shipN:0,wait:0,waitN:0,ret:0,retN:0});
-      r.n++;
-      if(o.status==='จัดส่งแล้ว'){ r.ship+=o.total; r.shipN++; }
-      else if(o.status==='ตีกลับ'){ r.ret+=o.total; r.retN++; }
-      else { r.wait+=o.total; r.waitN++; }
-    });
-    const rows = Object.keys(by).map(a => Object.assign({admin:a, com:by[a].ship*RATE}, by[a]));
+  function render(rows){
+    const list = rows.filter(r=>r.n>0);
     const T = rows.reduce((t,r)=>{ ['n','ship','shipN','wait','waitN','ret','retN','com'].forEach(k=>t[k]+=r[k]); return t; },{n:0,ship:0,shipN:0,wait:0,waitN:0,ret:0,retN:0,com:0});
 
     $('kCom').textContent = fmt2(T.com);
@@ -167,7 +161,7 @@
   $('prev').onclick = () => { m--; if(m<0){m=11;y--;} load().catch(()=>{}); };
   $('next').onclick = () => { m++; if(m>11){m=0;y++;} load().catch(()=>{}); };
 
-  if(localStorage.getItem('hd_pin')) boot().catch(()=>{}); else showGate();
+  if(localStorage.getItem(PK)) load().catch(()=>{}); else showGate();
 })();
 </script>
 </body>
