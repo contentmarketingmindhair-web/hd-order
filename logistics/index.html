@@ -143,6 +143,21 @@
   .gate-in input{width:100%;font:inherit;font-size:20px;text-align:center;letter-spacing:4px;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px}
   .gate-err{color:var(--danger);font-size:13.5px;margin-top:8px;display:none}
   .hide{display:none!important}
+  /* ---------- จอคอม: แถบตัวกรองด้านซ้าย รายการ 2 คอลัมน์ ---------- */
+  @media (min-width:900px){
+    .hwrap,main,.bar-in{max-width:1240px}
+    main{padding:20px 24px 150px}
+    #shipView:not(.hide),#retView:not(.hide){display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start}
+    .side{position:sticky;top:130px;max-height:calc(100vh - 140px);overflow:auto;padding-bottom:4px}
+    #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+    #list>.o{margin:0}
+    #list>.empty{grid-column:1/-1}
+    .bar-in{display:flex;align-items:center;gap:14px}
+    .bar-t{margin:0;flex:none;gap:14px}
+    .bar-r{flex:1}
+    .bar-in>div:last-child{margin:0!important}
+  }
+  @media (min-width:1400px){ #list{grid-template-columns:repeat(3,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -162,6 +177,7 @@
 <main>
   <!-- ====== จัดส่ง ====== -->
   <section id="shipView">
+   <div class="side">
     <div class="card">
       <button class="btn dark scanbig" onclick="openScan('find')">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
@@ -191,12 +207,16 @@
       </details>
     </div>
 
+   </div>
+   <div class="mainl">
     <div class="hint" id="cnt"></div>
     <div id="list"><div class="empty">กำลังโหลด...</div></div>
+   </div>
   </section>
 
   <!-- ====== ของตีกลับ ====== -->
   <section id="retView" class="hide">
+   <div class="side">
     <div class="card">
       <label class="lbl">1. เพิ่มรายการที่ตีกลับ (เพิ่มได้หลายรายการ)</label>
       <button class="btn dark scanbig" onclick="openScan('ret')">
@@ -222,8 +242,11 @@
       <button class="btn red full" id="rSave" onclick="saveReturns()">บันทึกตีกลับ</button>
     </div>
 
+   </div>
+   <div class="mainl">
     <div class="hint"><span>ของตีกลับล่าสุด</span><button onclick="loadRecentReturns()">รีเฟรช</button></div>
     <div id="rRecent"></div>
+   </div>
   </section>
 </main>
 

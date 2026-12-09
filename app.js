@@ -294,7 +294,7 @@ async function commLoad(){
     $('cmAll').classList.toggle('hide', !r.owner);
     if (r.owner) $('cmAll').innerHTML = '<table class="cm-tbl"><thead><tr><th>แอดมิน</th><th>จัดส่งแล้ว</th><th>รอจัดส่ง</th><th>ตีกลับ</th><th>ค่าคอม</th></tr></thead><tbody>' +
       r.rows.slice().sort((a,b) => b.com - a.com).map(x => '<tr><td>' + esc(x.admin) + '</td><td>' + fmt(x.ship) + '</td><td>' + fmt(x.wait) + '</td><td>' + fmt(x.ret) + '</td><td><b>' + fmt2(x.com) + '</b></td></tr>').join('') +
-      '</tbody></table><p class="cm-sub" style="margin:10px 0 0">ดูกราฟเต็มได้ที่ <a href="dashboard/">แดชบอร์ดรวม</a></p>';
+      '</tbody></table>';
   } catch (e) {
     if (/PIN|ครั้ง/.test(e.message)) { localStorage.removeItem(COMM_KEY); commGate(e.message); }
     else toast(e.message, 'bad');
