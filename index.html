@@ -41,6 +41,7 @@
       <span class="pill" id="pill"></span>
       <button class="tab on" id="tabNew" data-tab="form">บันทึกออเดอร์</button>
       <button class="tab" id="tabEdit" data-tab="search">แก้ไขย้อนหลัง</button>
+      <button class="tab" id="tabComm" data-tab="comm">ค่าคอมของฉัน</button>
     </nav>
   </div>
 </header>
@@ -108,6 +109,28 @@
       </div>
     </div>
     <div id="results"></div>
+  </section>
+
+  <!-- ====== ค่าคอมของฉัน ====== -->
+  <section id="commView" class="view hide">
+    <div class="card hide" id="commGate">
+      <label class="lbl" for="commPin">ใส่ PIN ค่าคอมส่วนตัว</label>
+      <p class="cm-sub">เป็นคนละรหัสกับ PIN ทีม ขอรหัสได้จากหัวหน้า</p>
+      <div class="srow"><input class="field" type="password" id="commPin" inputmode="numeric" autocomplete="off" placeholder="PIN ค่าคอม"><button class="btn sm" id="commPinBtn">ดูค่าคอม</button></div>
+      <div class="err" id="commErr"></div>
+    </div>
+    <div id="commBody" class="hide">
+      <div class="cm-month"><button id="cmPrev" aria-label="เดือนก่อน">‹</button><b id="cmLabel"></b><button id="cmNext" aria-label="เดือนถัดไป">›</button></div>
+      <div class="cm-hero"><span id="cmWho"></span><b id="cmCom">–</b><small>บาท · 4% ของยอดที่จัดส่งแล้ว</small></div>
+      <div class="cm-tiles">
+        <div class="card"><span>จัดส่งแล้ว</span><b id="cmShip">–</b><small id="cmShipN"></small></div>
+        <div class="card"><span>รอจัดส่ง</span><b id="cmWait">–</b><small id="cmWaitN"></small></div>
+        <div class="card"><span>ตีกลับ</span><b id="cmRet">–</b><small id="cmRetN"></small></div>
+      </div>
+      <div class="card hide" id="cmAll"></div>
+      <p class="cm-sub">นับตามวันที่รับออเดอร์ · ค่าคอมเข้าเมื่อโลจิสบันทึกว่าจัดส่งแล้ว · ออเดอร์ตีกลับไม่ได้ค่าคอม
+        · <a href="#" id="cmOut">ออก / เปลี่ยน PIN</a></p>
+    </div>
   </section>
 </main>
 

@@ -246,15 +246,65 @@ function loadForEdit(i){
 
 // ---------- Tabs ----------
 function showTab(t){
-  const f = t === 'form';
+  const f = t === 'form', s = t === 'search', c = t === 'comm';
   $('formView').classList.toggle('hide', !f);
-  $('searchView').classList.toggle('hide', f);
+  $('searchView').classList.toggle('hide', !s);
+  $('commView').classList.toggle('hide', !c);
   $('bar').classList.toggle('hide', !f);
   $('tabNew').classList.toggle('on', f);
-  $('tabEdit').classList.toggle('on', !f);
-  document.querySelector('.tabs').classList.toggle('right', !f);
-  if (!f) setTimeout(() => $('q').focus(), 50);
+  $('tabEdit').classList.toggle('on', s);
+  $('tabComm').classList.toggle('on', c);
+  document.querySelector('.tabs').classList.toggle('right', s);
+  document.querySelector('.tabs').classList.toggle('t2', c);
+  if (s) setTimeout(() => $('q').focus(), 50);
+  if (c) commOpen();
 }
+
+// ---------- ค่าคอมของฉัน (PIN ส่วนตัว แยกจาก PIN ทีม) ----------
+const COMM_KEY = 'hd_comm_pin';
+const TH_MF = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+let cmY = new Date().getFullYear(), cmM = new Date().getMonth();
+const fmt2 = n => Number(n).toLocaleString('th-TH', { minimumFractionDigits:2, maximumFractionDigits:2 });
+async function commApi(month, pin){
+  const res = await fetch(window.HD_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify({ action:'commission', args:[month, pin] }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'เกิดข้อผิดพลาด');
+  return out.data;
+}
+function commGate(msg){
+  $('commBody').classList.add('hide'); $('commGate').classList.remove('hide');
+  $('commErr').textContent = msg || ''; $('commErr').style.display = msg ? 'block' : 'none';
+}
+function commOpen(){ if (localStorage.getItem(COMM_KEY)) commLoad(); else commGate(); }
+async function commLoad(){
+  const pin = localStorage.getItem(COMM_KEY) || '';
+  $('cmLabel').textContent = TH_MF[cmM] + ' ' + (cmY + 543);
+  $('cmCom').textContent = '…';
+  try {
+    const r = await commApi(cmY + '-' + String(cmM + 1).padStart(2,'0'), pin);
+    $('commGate').classList.add('hide'); $('commBody').classList.remove('hide');
+    const T = r.rows.reduce((t, x) => { ['n','ship','shipN','wait','waitN','ret','retN','com'].forEach(k => t[k] += x[k]); return t; },
+      { n:0, ship:0, shipN:0, wait:0, waitN:0, ret:0, retN:0, com:0 });
+    $('cmWho').textContent = r.owner ? 'ค่าคอมรวมแอดมินทุกคน (' + r.who + ')' : 'ค่าคอมของ ' + r.who;
+    $('cmCom').textContent = fmt2(T.com);
+    $('cmShip').textContent = fmt(T.ship) + ' ฿'; $('cmShipN').textContent = T.shipN + ' ออเดอร์';
+    $('cmWait').textContent = fmt(T.wait) + ' ฿'; $('cmWaitN').textContent = T.waitN + ' ออเดอร์';
+    $('cmRet').textContent = fmt(T.ret) + ' ฿'; $('cmRetN').textContent = T.retN + ' ออเดอร์';
+    $('cmAll').classList.toggle('hide', !r.owner);
+    if (r.owner) $('cmAll').innerHTML = '<table class="cm-tbl"><thead><tr><th>แอดมิน</th><th>จัดส่งแล้ว</th><th>รอจัดส่ง</th><th>ตีกลับ</th><th>ค่าคอม</th></tr></thead><tbody>' +
+      r.rows.slice().sort((a,b) => b.com - a.com).map(x => '<tr><td>' + esc(x.admin) + '</td><td>' + fmt(x.ship) + '</td><td>' + fmt(x.wait) + '</td><td>' + fmt(x.ret) + '</td><td><b>' + fmt2(x.com) + '</b></td></tr>').join('') +
+      '</tbody></table><p class="cm-sub" style="margin:10px 0 0">ดูกราฟเต็มได้ที่ <a href="dashboard/">แดชบอร์ดรวม</a></p>';
+  } catch (e) {
+    if (/PIN|ครั้ง/.test(e.message)) { localStorage.removeItem(COMM_KEY); commGate(e.message); }
+    else toast(e.message, 'bad');
+  }
+}
+$('commPinBtn').onclick = () => { const p = $('commPin').value.trim(); if (!p) return; localStorage.setItem(COMM_KEY, p); $('commPin').value = ''; commLoad(); };
+$('commPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('commPinBtn').click(); });
+$('cmPrev').onclick = () => { cmM--; if (cmM < 0) { cmM = 11; cmY--; } commLoad(); };
+$('cmNext').onclick = () => { cmM++; if (cmM > 11) { cmM = 0; cmY++; } commLoad(); };
+$('cmOut').onclick = e => { e.preventDefault(); localStorage.removeItem(COMM_KEY); commGate(); };
 
 // ---------- Boot ----------
 async function boot(){

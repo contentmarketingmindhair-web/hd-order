@@ -27,8 +27,9 @@ header{position:sticky;top:0;z-index:20;padding:calc(14px + env(safe-area-inset-
 .hello{font-size:12.5px;font-weight:600;background:rgba(0,0,0,.08);padding:5px 10px;border-radius:999px;white-space:nowrap}
 .hello:empty{display:none}
 .tabs{position:relative;display:flex;background:rgba(0,0,0,.09);border-radius:14px;padding:4px}
-.pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);background:var(--ink);border-radius:10px;transition:transform .35s var(--ease);box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 3);background:var(--ink);border-radius:10px;transition:transform .35s var(--ease);box-shadow:0 4px 12px rgba(0,0,0,.2)}
 .tabs.right .pill{transform:translateX(100%)}
+.tabs.t2 .pill{transform:translateX(200%)}
 .tab{position:relative;flex:1;border:0;background:transparent;color:#3b3b3b;font-size:14.5px;font-weight:500;padding:9px 0;cursor:pointer;transition:color .25s}
 .tab.on{color:var(--y);font-weight:600}
 
@@ -167,3 +168,22 @@ mark{background:var(--ym);color:inherit;border-radius:3px;padding:0 1px}
   transition:transform .35s cubic-bezier(.2,.9,.3,1.2);max-width:92%;text-align:center;font-size:15px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .toast.ok{background:var(--green)} .toast.bad{background:var(--danger)}
+
+/* ---------- ค่าคอมของฉัน ---------- */
+.cm-sub{color:var(--mute);font-size:13px;margin:0 2px 10px}
+.cm-sub a{color:var(--ink);font-weight:600}
+.cm-month{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cm-month b{flex:1;text-align:center;font-size:16px}
+.cm-month button{border:0;background:var(--ink);color:var(--y);width:42px;height:40px;border-radius:12px;font-size:19px;cursor:pointer}
+.cm-hero{background:var(--ink);color:#fff;border-radius:var(--r);padding:18px;margin-bottom:12px}
+.cm-hero span,.cm-hero small{display:block;color:#cfcfcf;font-size:13px}
+.cm-hero b{display:block;font-size:34px;color:var(--y);font-weight:700;font-variant-numeric:tabular-nums}
+.cm-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cm-tiles .card{padding:12px;margin-bottom:12px}
+.cm-tiles span{display:block;font-size:12.5px;color:var(--mute)}
+.cm-tiles b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.cm-tiles small{color:var(--mute);font-size:12px}
+.cm-tbl{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.cm-tbl th,.cm-tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.cm-tbl th:first-child,.cm-tbl td:first-child{text-align:left}
+.cm-tbl th{font-size:12px;color:var(--mute)}
