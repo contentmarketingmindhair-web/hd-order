@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209d">
+<link rel="stylesheet" href="style.css?v=20261209e">
 </head>
 <body>
 
@@ -23,8 +23,8 @@
   <div class="gate-card">
     <div class="logo big">HD</div>
     <h2>HD Expert</h2>
-    <p>ใส่รหัส PIN ของทีมเพื่อเข้าใช้งาน</p>
-    <input class="field" type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="รหัส PIN">
+    <p>ใส่ PIN ส่วนตัวของคุณเพื่อเข้าใช้งาน<br><small>(PIN เดียวกับที่ใช้ดูค่าคอม)</small></p>
+    <input class="field" type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="PIN ส่วนตัว">
     <button class="btn wide" id="pinBtn">เข้าใช้งาน</button>
     <div class="err" id="pinErr"></div>
   </div>
@@ -36,6 +36,7 @@
       <div class="logo">HD</div>
       <div class="bt"><h1>HD Expert</h1><p>บันทึกการรับออเดอร์ช่องทางออนไลน์</p></div>
       <div class="hello" id="hello"></div>
+      <button type="button" class="out hide" id="logout">ออก</button>
     </div>
     <nav class="tabs" role="tablist">
       <span class="pill" id="pill"></span>
@@ -159,8 +160,7 @@
         <div class="card"><span>ตีกลับ</span><b id="cmRet">–</b><small id="cmRetN"></small></div>
       </div>
       <div class="card hide" id="cmAll"></div>
-      <p class="cm-sub">นับตามวันที่รับออเดอร์ · ค่าคอมเข้าเมื่อโลจิสบันทึกว่าจัดส่งแล้ว · ออเดอร์ตีกลับไม่ได้ค่าคอม
-        · <a href="#" id="cmOut">ออก / เปลี่ยน PIN</a></p>
+      <p class="cm-sub">นับตามวันที่รับออเดอร์ · ค่าคอมเข้าเมื่อโลจิสบันทึกว่าจัดส่งแล้ว · ออเดอร์ตีกลับไม่ได้ค่าคอม</p>
     </div>
   </section>
 </main>
@@ -174,7 +174,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261209d"></script>
-<script src="app.js?v=20261209d"></script>
+<script src="config.js?v=20261209e"></script>
+<script src="app.js?v=20261209e"></script>
 </body>
 </html>

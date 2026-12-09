@@ -6,13 +6,18 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const state = { admin:'', channel:'', qty:{}, editId:'' };
 let CFG = { admins:[], channels:[], products:[] };
 let lastResults = [];
+const PIN_KEY = 'hd_me_pin';
+// ย้าย PIN ค่าคอมเดิม (ถ้ามี) มาเป็น PIN เข้าระบบ
+if (!localStorage.getItem(PIN_KEY) && localStorage.getItem('hd_comm_pin')) localStorage.setItem(PIN_KEY, localStorage.getItem('hd_comm_pin'));
+localStorage.removeItem('hd_comm_pin');
+let ME = null;
 
 // ---------- API ----------
 async function api(action, ...args){
   const res = await fetch(window.HD_API_URL, {
     method:'POST',
     headers:{'Content-Type':'text/plain;charset=utf-8'}, // ไม่ให้เกิด CORS preflight
-    body: JSON.stringify({ action, args, pin: localStorage.getItem('hd_pin') || '' })
+    body: JSON.stringify({ action, args, pin: localStorage.getItem(PIN_KEY) || '' })
   });
   const out = await res.json();
   if (!out.ok) {
@@ -25,12 +30,12 @@ async function api(action, ...args){
 // ---------- PIN gate ----------
 function showGate(msg){
   $('gate').classList.remove('hide');
-  if (msg && localStorage.getItem('hd_pin')) { $('pinErr').textContent = 'รหัส PIN ไม่ถูกต้อง'; $('pinErr').style.display='block'; }
+  if (msg) { $('pinErr').textContent = /ทีม|หลายครั้ง/.test(msg) ? msg : 'รหัส PIN ไม่ถูกต้อง'; $('pinErr').style.display='block'; }
   setTimeout(()=>$('pin').focus(), 50);
 }
 async function submitPin(){
   const p = $('pin').value.trim(); if (!p) return;
-  localStorage.setItem('hd_pin', p);
+  localStorage.setItem(PIN_KEY, p); $('pin').value = '';
   $('pinBtn').disabled = true; $('pinBtn').textContent = 'กำลังตรวจสอบ...';
   try { await boot(); $('gate').classList.add('hide'); $('pinErr').style.display='none'; }
   catch(e){ /* showGate handles message */ }
@@ -54,12 +59,15 @@ function buildChips(boxId, list, key, cls, inner){
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'chip ' + (cls ? cls(v) : '');
     b.innerHTML = inner ? inner(v) : esc(v); b.dataset.v = v;
-    b.onclick = () => { state[key] = v; refreshChips(boxId, key); if (key === 'admin') { localStorage.setItem('hd_admin', v); hello(); } };
+    b.onclick = () => { if (key === 'admin' && ME && ME.role === 'admin') return; state[key] = v; refreshChips(boxId, key); if (key === 'admin') { localStorage.setItem('hd_admin', v); hello(); } };
     box.appendChild(b);
   });
 }
 function refreshChips(boxId, key){ [...$(boxId).children].forEach(b => b.classList.toggle('on', b.dataset.v === state[key])); }
-function hello(){ $('hello').textContent = state.admin ? 'แอดมิน ' + state.admin : ''; }
+function hello(){
+  if (!ME) { $('hello').textContent = ''; return; }
+  $('hello').textContent = ME.role === 'admin' ? 'แอดมิน' + ME.who : ME.who + ' · ดูได้ทุกคน';
+}
 
 // ---------- Thai calendar (พ.ศ.) ----------
 const TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
@@ -157,7 +165,7 @@ function resetForm(){
 }
 async function save(){
   const ph = cleanPhone();
-  const data = { by: localStorage.getItem('hd_admin') || state.admin, id: state.editId, date: $('date').value, admin: state.admin, name: $('name').value.trim(),
+  const data = { by: ME ? ME.who : state.admin, id: state.editId, date: $('date').value, admin: state.admin, name: $('name').value.trim(),
     phone: ph, address: $('address').value.trim(), channel: state.channel, qty: state.qty };
   if (!data.admin) return toast('กรุณาเลือกชื่อแอดมิน','bad');
   if (!data.date) return toast('กรุณาเลือกวันที่รับออเดอร์','bad');
@@ -282,7 +290,7 @@ $('cxModal').addEventListener('click', e => { if (e.target === $('cxModal')) $('
 $('cxYes').onclick = async () => {
   const b = $('cxYes'), id = state.editId; b.disabled = true; b.textContent = 'กำลังยกเลิก...';
   try {
-    await api('cancelOrder', id, localStorage.getItem('hd_admin') || state.admin, $('cxReason').value.trim());
+    await api('cancelOrder', id, ME ? ME.who : '', $('cxReason').value.trim());
     state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim();
     $('cxModal').classList.add('hide'); renderOrdX(); loadOrdHist(id);
     toast('ยกเลิกออเดอร์ ' + id + ' แล้ว', 'ok');
@@ -292,7 +300,7 @@ $('cxYes').onclick = async () => {
 $('rsBtn').onclick = async () => {
   const b = $('rsBtn'), id = state.editId; b.disabled = true;
   try {
-    await api('restoreOrder', id, localStorage.getItem('hd_admin') || state.admin);
+    await api('restoreOrder', id, ME ? ME.who : '');
     state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = '';
     renderOrdX(); loadOrdHist(id); toast('กู้คืนออเดอร์ ' + id + ' แล้ว', 'ok');
   } catch(e) { toast(e.message, 'bad'); }
@@ -331,9 +339,9 @@ function commGate(msg){
   $('commBody').classList.add('hide'); $('commGate').classList.remove('hide');
   $('commErr').textContent = msg || ''; $('commErr').style.display = msg ? 'block' : 'none';
 }
-function commOpen(){ if (localStorage.getItem(COMM_KEY)) commLoad(); else commGate(); }
+function commOpen(){ commLoad(); }
 async function commLoad(){
-  const pin = localStorage.getItem(COMM_KEY) || '';
+  const pin = localStorage.getItem(PIN_KEY) || '';
   $('cmLabel').textContent = TH_MF[cmM] + ' ' + (cmY + 543);
   $('cmCom').textContent = '…';
   try {
@@ -351,24 +359,36 @@ async function commLoad(){
       r.rows.slice().sort((a,b) => b.com - a.com).map(x => '<tr><td>' + esc(x.admin) + '</td><td>' + fmt(x.ship) + '</td><td>' + fmt(x.wait) + '</td><td>' + fmt(x.ret) + '</td><td><b>' + fmt2(x.com) + '</b></td></tr>').join('') +
       '</tbody></table>';
   } catch (e) {
-    if (/PIN|ครั้ง/.test(e.message)) { localStorage.removeItem(COMM_KEY); commGate(e.message); }
+    if (/PIN|ครั้ง/.test(e.message)) commGate(e.message);
     else toast(e.message, 'bad');
   }
 }
-$('commPinBtn').onclick = () => { const p = $('commPin').value.trim(); if (!p) return; localStorage.setItem(COMM_KEY, p); $('commPin').value = ''; commLoad(); };
+$('commPinBtn').onclick = () => { const p = $('commPin').value.trim(); if (!p) return; $('commPin').value = ''; commApi('2000-01', p).then(() => { localStorage.setItem(PIN_KEY, p); location.reload(); }).catch(e => commGate(e.message)); };
 $('commPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('commPinBtn').click(); });
 $('cmPrev').onclick = () => { cmM--; if (cmM < 0) { cmM = 11; cmY--; } commLoad(); };
 $('cmNext').onclick = () => { cmM++; if (cmM > 11) { cmM = 0; cmY++; } commLoad(); };
-$('cmOut').onclick = e => { e.preventDefault(); localStorage.removeItem(COMM_KEY); commGate(); };
+$('logout').onclick = () => { localStorage.removeItem(PIN_KEY); localStorage.removeItem('hd_admin'); location.reload(); };
 
 // ---------- Boot ----------
 async function boot(){
+  if (!localStorage.getItem(PIN_KEY)) { showGate(); throw new Error('PIN'); }
   CFG = await api('config');
-  buildChips('admins', CFG.admins, 'admin', null, v => '<span class="av">'+esc(v.replace(/^[เแโใไ]/,'').charAt(0))+'</span>'+esc(v));
+  ME = CFG.me;
+  if (!ME || ME.role === 'team') {
+    localStorage.removeItem(PIN_KEY); ME = null;
+    showGate('PIN นี้เป็น PIN ทีมโลจิสติกส์ กรุณาใส่ PIN ส่วนตัวของคุณ');
+    throw new Error('PIN');
+  }
+  $('logout').classList.remove('hide');
+  const own = ME.role === 'admin';
+  $('admins').classList.toggle('me-lock', own);
+  buildChips('admins', own ? [ME.who] : CFG.admins, 'admin', null, v => '<span class="av">'+esc(v.replace(/^[เแโใไ]/,'').charAt(0))+'</span>'+esc(v));
   buildChips('channels', CFG.channels, 'channel', v => v === 'Facebook' ? 'fb' : 'line', v => (ICON[v] || '') + esc(v));
   buildProducts(); updateTotal();
-  const a = localStorage.getItem('hd_admin');
-  if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); hello(); }
+  const a = own ? ME.who : localStorage.getItem('hd_admin');
+  if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
+  hello();
+  if (own) $('q').placeholder = 'ค้นหาออเดอร์ของ' + ME.who + ' · ชื่อ / เบอร์';
 }
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
