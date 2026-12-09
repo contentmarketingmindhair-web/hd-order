@@ -152,12 +152,12 @@ function resetForm(){
   $('name').value = ''; $('phone').value = ''; $('address').value = ''; $('phoneErr').style.display = 'none';
   state.channel = ''; refreshChips('channels','channel');
   CFG.products.forEach(p => setQty(p.id, 0));
-  state.editId = ''; $('editBanner').classList.remove('show');
+  state.editId = ''; state.editOrder = null; $('editBanner').classList.remove('show'); $('ordX').classList.add('hide');
   $('saveBtn').textContent = 'บันทึก';
 }
 async function save(){
   const ph = cleanPhone();
-  const data = { id: state.editId, date: $('date').value, admin: state.admin, name: $('name').value.trim(),
+  const data = { by: localStorage.getItem('hd_admin') || state.admin, id: state.editId, date: $('date').value, admin: state.admin, name: $('name').value.trim(),
     phone: ph, address: $('address').value.trim(), channel: state.channel, qty: state.qty };
   if (!data.admin) return toast('กรุณาเลือกชื่อแอดมิน','bad');
   if (!data.date) return toast('กรุณาเลือกวันที่รับออเดอร์','bad');
@@ -186,7 +186,7 @@ function hl(text, q){
 }
 function statusTag(o){
   if (!o.status) return '';
-  const cls = o.status === 'จัดส่งแล้ว' ? 'st-ship' : o.status === 'ตีกลับ' ? 'st-ret' : 'st-wait';
+  const cls = o.status === 'จัดส่งแล้ว' ? 'st-ship' : o.status === 'ตีกลับ' ? 'st-ret' : o.status === 'ยกเลิก' ? 'st-cx' : 'st-wait';
   return '<span class="tag '+cls+'">'+esc(o.status)+(o.tracking ? ' · '+esc(o.tracking) : '')+'</span>';
 }
 async function doSearch(){
@@ -198,7 +198,7 @@ async function doSearch(){
     const list = await api('searchOrders', q); lastResults = list;
     if (!list.length) { $('results').innerHTML = '<div class="empty">ไม่พบออเดอร์ที่ตรงกับ "'+esc(q)+'"</div>'; return; }
     $('results').innerHTML = '<div class="hint">พบ '+list.length+' รายการ (ล่าสุดอยู่บน) · แตะเพื่อแก้ไข</div>' + list.map((o,i) =>
-      '<div class="res" data-i="'+i+'">'+
+      '<div class="res'+(o.status==='ยกเลิก'?' cx':'')+'" data-i="'+i+'">'+
         '<div class="top"><div class="nm">'+esc(o.name)+'</div><div class="amt">'+fmt(o.total)+' ฿</div></div>'+
         '<div class="meta"><span class="tag">📞 '+esc(o.phone)+'</span><span class="tag">📅 '+esc(o.dateText)+'</span>'+
           '<span class="tag '+(o.channel==='Facebook'?'fb':'line')+'">'+esc(o.channel)+'</span><span class="tag">แอดมิน '+esc(o.admin)+'</span>'+statusTag(o)+'</div>'+
@@ -241,8 +241,63 @@ function loadForEdit(i){
   CFG.products.forEach(p => setQty(p.id, (o.qty || {})[p.id] || 0));
   $('editId').textContent = o.id; $('editBanner').classList.add('show');
   $('saveBtn').textContent = 'บันทึกการแก้ไข';
+  state.editOrder = o; renderOrdX(); loadOrdHist(o.id);
   showTab('form'); window.scrollTo({ top:0 });
 }
+
+// ---------- ยกเลิก / กู้คืนออเดอร์ ----------
+function renderOrdX(){
+  const o = state.editOrder; if (!o) return;
+  const cx = o.status === 'ยกเลิก';
+  $('ordX').classList.remove('hide');
+  $('ordXSt').innerHTML = 'สถานะ: ' + statusTag(o) + (cx && o.returnNote ? ' <small>(' + esc(o.returnNote) + ')</small>' : '');
+  $('cxBtn').classList.toggle('hide', cx || o.status === 'จัดส่งแล้ว');
+  $('rsBtn').classList.toggle('hide', !cx);
+}
+function histRow(h, withName){
+  const k = h.action === 'สร้าง' ? 'a-new' : h.action === 'แก้ไข' ? 'a-edit' : h.action === 'ยกเลิก' ? 'a-cx' : 'a-rs';
+  return '<div class="hi"><span class="ac '+k+'">'+esc(h.action)+'</span><div class="bd">'+
+    (withName ? '<b>'+esc(h.name)+'</b> · '+fmt(h.total)+' ฿ · ' : '')+'โดย '+esc(h.by || '-')+
+    '<small>'+(withName ? esc(h.id)+(h.detail ? ' · ' : '') : '')+esc(h.detail)+'</small></div><span class="tm">'+esc(h.time)+'</span></div>';
+}
+async function loadOrdHist(id){
+  $('ordHist').innerHTML = '';
+  try {
+    const list = await api('listHistory', 20, id);
+    if (state.editId !== id) return;
+    $('ordHist').innerHTML = list.length ? list.map(h => histRow(h, false)).join('') : '<div class="hint">ยังไม่มีประวัติของออเดอร์นี้ (ออเดอร์ที่บันทึกก่อนเปิดระบบประวัติ)</div>';
+  } catch(e) {}
+}
+async function loadHistory(){
+  $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+  try {
+    const list = await api('listHistory', 50);
+    $('histList').innerHTML = list.length ? list.map(h => histRow(h, true)).join('') : '<div class="empty">ยังไม่มีประวัติ</div>';
+  } catch(e) { $('histList').innerHTML = '<div class="empty">โหลดประวัติไม่สำเร็จ: '+esc(e.message)+'</div>'; }
+}
+$('histRef').onclick = loadHistory;
+$('cxBtn').onclick = () => { $('cxId').textContent = state.editId; $('cxReason').value = ''; $('cxModal').classList.remove('hide'); setTimeout(() => $('cxReason').focus(), 50); };
+$('cxNo').onclick = () => $('cxModal').classList.add('hide');
+$('cxModal').addEventListener('click', e => { if (e.target === $('cxModal')) $('cxModal').classList.add('hide'); });
+$('cxYes').onclick = async () => {
+  const b = $('cxYes'), id = state.editId; b.disabled = true; b.textContent = 'กำลังยกเลิก...';
+  try {
+    await api('cancelOrder', id, localStorage.getItem('hd_admin') || state.admin, $('cxReason').value.trim());
+    state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim();
+    $('cxModal').classList.add('hide'); renderOrdX(); loadOrdHist(id);
+    toast('ยกเลิกออเดอร์ ' + id + ' แล้ว', 'ok');
+  } catch(e) { toast(e.message, 'bad'); }
+  finally { b.disabled = false; b.textContent = 'ยืนยันยกเลิกออเดอร์'; }
+};
+$('rsBtn').onclick = async () => {
+  const b = $('rsBtn'), id = state.editId; b.disabled = true;
+  try {
+    await api('restoreOrder', id, localStorage.getItem('hd_admin') || state.admin);
+    state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = '';
+    renderOrdX(); loadOrdHist(id); toast('กู้คืนออเดอร์ ' + id + ' แล้ว', 'ok');
+  } catch(e) { toast(e.message, 'bad'); }
+  finally { b.disabled = false; }
+};
 
 // ---------- Tabs ----------
 function showTab(t){
@@ -256,7 +311,7 @@ function showTab(t){
   $('tabComm').classList.toggle('on', c);
   document.querySelector('.tabs').classList.toggle('right', s);
   document.querySelector('.tabs').classList.toggle('t2', c);
-  if (s) setTimeout(() => $('q').focus(), 50);
+  if (s) { setTimeout(() => $('q').focus(), 50); loadHistory(); }
   if (c) commOpen();
 }
 
@@ -318,7 +373,7 @@ async function boot(){
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $('dateBtn').addEventListener('click', openCal);
-$('cancelEdit').onclick = () => { resetForm(); toast('ยกเลิกการแก้ไขแล้ว'); };
+$('cancelEdit').onclick = () => { resetForm(); toast('ปิดการแก้ไขแล้ว'); };
 $('saveBtn').onclick = save;
 $('searchBtn').onclick = doSearch;
 $('phone').addEventListener('input', () => { $('phoneErr').style.display = 'none'; });

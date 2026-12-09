@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209c">
+<link rel="stylesheet" href="style.css?v=20261209d">
 </head>
 <body>
 
@@ -51,7 +51,15 @@
   <section id="formView" class="view">
     <div class="editing" id="editBanner">
       <div>✏️ กำลังแก้ไขออเดอร์ <b id="editId"></b></div>
-      <button class="btn ghost sm" id="cancelEdit">ยกเลิก</button>
+      <button class="btn ghost sm" id="cancelEdit">ปิดการแก้ไข</button>
+    </div>
+    <div class="ordx hide" id="ordX">
+      <div class="ordx-top">
+        <span id="ordXSt"></span>
+        <button type="button" class="btn sm danger" id="cxBtn">ยกเลิกออเดอร์</button>
+        <button type="button" class="btn sm ghost hide" id="rsBtn">กู้คืนออเดอร์</button>
+      </div>
+      <div class="ordx-h" id="ordHist"></div>
     </div>
 
     <div class="fgrid">
@@ -115,7 +123,24 @@
       </div>
     </div>
     <div id="results"></div>
+    <div class="card hist">
+      <div class="hist-hd"><b>ประวัติการเพิ่ม / แก้ไข / ยกเลิก ล่าสุด</b><button type="button" class="btn ghost sm" id="histRef">รีเฟรช</button></div>
+      <div id="histList"><div class="empty">กำลังโหลด...</div></div>
+    </div>
   </section>
+
+  <!-- ====== ยืนยันยกเลิกออเดอร์ ====== -->
+  <div class="modal hide" id="cxModal">
+    <div class="modal-box">
+      <h3>ยกเลิกออเดอร์ <span id="cxId"></span>?</h3>
+      <p class="hint">ข้อมูลออเดอร์จะยังอยู่ในระบบ แต่จะไม่ถูกส่งของและไม่นับค่าคอม กู้คืนได้ภายหลัง</p>
+      <input class="field" id="cxReason" placeholder="เหตุผล (เช่น ลูกค้าเปลี่ยนใจ)" autocomplete="off">
+      <div class="modal-act">
+        <button type="button" class="btn ghost sm" id="cxNo">ไม่ยกเลิก</button>
+        <button type="button" class="btn sm danger" id="cxYes">ยืนยันยกเลิกออเดอร์</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ====== ค่าคอมของฉัน ====== -->
   <section id="commView" class="view hide">
@@ -149,7 +174,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261209c"></script>
-<script src="app.js?v=20261209c"></script>
+<script src="config.js?v=20261209d"></script>
+<script src="app.js?v=20261209d"></script>
 </body>
 </html>

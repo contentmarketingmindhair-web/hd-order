@@ -83,6 +83,11 @@
   .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .tag{font-size:12px;background:#f1f5f9;color:var(--ink2);padding:3px 9px;border-radius:999px}
   .st{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+  .st.c{background:#e5e7eb;color:#374151;text-decoration:line-through}
+  .o.cx{opacity:.55} .o.cx .ck{visibility:hidden}
+  .qwrap{position:relative}
+  .qsugg{position:absolute;left:0;right:0;top:100%;z-index:25;background:#fff;box-shadow:0 14px 36px rgba(15,23,42,.18);max-height:360px}
+  .qsugg mark{background:#fde68a;color:inherit;border-radius:3px}
   .st.w{background:#fef3c7;color:#92400e} .st.s{background:#dcfce7;color:#166534} .st.r{background:#ffe4e6;color:#9f1239}
   .trk{display:flex;gap:6px;margin-top:10px}
   .trk input{flex:1;min-height:42px;padding:8px 11px;font-size:15px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.3px}
@@ -149,8 +154,14 @@
     main{padding:20px 24px 150px}
     #shipView:not(.hide),#retView:not(.hide){display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start}
     .side{position:sticky;top:130px;max-height:calc(100vh - 140px);overflow:auto;padding-bottom:4px}
-    #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-    #list>.o{margin:0}
+    #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;grid-auto-rows:1fr;align-items:stretch}
+    #list>.o{margin:0;display:flex;flex-direction:column;min-width:0}
+    #list>.o .top{flex:1}
+    #list>.o .trk{margin-top:auto;padding-top:10px}
+    #list .nm span:first-child,#list .ln.it,#list .ln.nt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #list .ln.ad{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+    #list .meta{flex-wrap:nowrap;overflow:hidden}
+    #list .meta>*{flex:none;white-space:nowrap}
     #list>.empty{grid-column:1/-1}
     .bar-in{display:flex;align-items:center;gap:14px}
     .bar-t{margin:0;flex:none;gap:14px}
@@ -189,7 +200,7 @@
       <details class="flt" open>
         <summary><span>🔎 ค้นหาและกรอง</span><span id="fltSum" style="font-weight:500;color:var(--mute);font-size:13px"></span></summary>
         <div class="flt-b">
-          <input type="search" id="q" placeholder="ชื่อลูกค้า / เบอร์โทร / เลขพัสดุ" autocomplete="off">
+          <div class="qwrap"><input type="search" id="q" placeholder="ชื่อลูกค้า / เบอร์โทร / เลขพัสดุ" autocomplete="off"><div class="sugg qsugg hide" id="qsugg"></div></div>
           <div>
             <p class="sm-l">วันที่รับออเดอร์</p>
             <div class="g2"><button class="datebtn" data-d="oFrom"></button><button class="datebtn" data-d="oTo"></button></div>
@@ -304,7 +315,7 @@
   const TH_MF=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
   const TH_D=['อา','จ','อ','พ','พฤ','ศ','ส'];
   const thDate = v => { if(!v) return ''; const [y,m,d]=v.split('-').map(Number); return d+' '+TH_M[m-1]+' '+String(y+543).slice(-2); };
-  const ST = { 'รอจัดส่ง':'w', 'จัดส่งแล้ว':'s', 'ตีกลับ':'r' };
+  const ST = { 'รอจัดส่ง':'w', 'จัดส่งแล้ว':'s', 'ตีกลับ':'r', 'ยกเลิก':'c' };
   const normT = s => String(s||'').toUpperCase().replace(/[^0-9A-Z\-]/g,'');
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
   const CAM = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M14 8v8M17 8v8"/></svg>';
@@ -381,7 +392,7 @@
   const F = { status:'รอจัดส่ง' };
   let orders=[]; const sel=new Set();
   function buildStatusChips(){
-    const opts=[['','ทั้งหมด'],['รอจัดส่ง','รอจัดส่ง'],['จัดส่งแล้ว','จัดส่งแล้ว'],['ตีกลับ','ตีกลับ']];
+    const opts=[['','ทั้งหมด'],['รอจัดส่ง','รอจัดส่ง'],['จัดส่งแล้ว','จัดส่งแล้ว'],['ตีกลับ','ตีกลับ'],['ยกเลิก','ยกเลิก']];
     $('stChips').innerHTML=opts.map(o=>'<button class="chip'+(F.status===o[0]?' on':'')+'" data-st="'+o[0]+'">'+o[1]+'</button>').join('');
   }
   $('stChips').addEventListener('click',e=>{ const b=e.target.closest('[data-st]'); if(!b) return; F.status=b.dataset.st; buildStatusChips(); paintDates(); load(); });
@@ -395,15 +406,16 @@
   }
 
   function cardHtml(o){
-    return '<div class="o'+(sel.has(o.id)?' sel':'')+'" id="o_'+esc(o.id)+'" data-id="'+esc(o.id)+'">'+
+    const cx=o.status==='ยกเลิก';
+    return '<div class="o'+(sel.has(o.id)?' sel':'')+(cx?' cx':'')+'" id="o_'+esc(o.id)+'" data-id="'+esc(o.id)+'">'+
       '<div class="top"><div class="ck" data-act="sel">'+CHECK+'</div><div class="main" data-act="sel">'+
-        '<div class="nm"><span>'+esc(o.name)+'</span><span>'+fmt(o.total)+' ฿</span></div>'+
+        '<div class="nm"><span title="'+esc(o.name)+'">'+esc(o.name)+'</span><span>'+fmt(o.total)+' ฿</span></div>'+
         '<div class="ln">📞 <a href="tel:'+esc(String(o.phone).replace(/\D/g,''))+'">'+esc(o.phone)+'</a></div>'+
-        (o.address?'<div class="ln">📍 '+esc(o.address)+'</div>':'')+
-        '<div class="ln">📦 '+esc(o.items)+'</div>'+
+        '<div class="ln ad" title="'+esc(o.address)+'">📍 '+(o.address?esc(o.address):'<span style="color:var(--mute)">ไม่มีที่อยู่</span>')+'</div>'+
+        '<div class="ln it" title="'+esc(o.items)+'">📦 '+esc(o.items)+'</div>'+
         '<div class="meta"><span class="st '+(ST[o.status]||'w')+'">'+esc(o.status)+(o.status==='จัดส่งแล้ว'&&o.shipDate?' '+thDate(o.shipDate):'')+(o.status==='ตีกลับ'&&o.returnDate?' '+thDate(o.returnDate):'')+'</span>'+
           '<span class="tag">รับ '+thDate(o.date)+'</span><span class="tag">แอดมิน '+esc(o.admin)+'</span><span class="tag">'+esc(o.channel)+'</span></div>'+
-        (o.returnNote?'<div class="ln" style="color:#9f1239">หมายเหตุ: '+esc(o.returnNote)+'</div>':'')+
+        (o.returnNote?'<div class="ln nt" style="color:#9f1239" title="'+esc(o.returnNote)+'">'+(cx?'เหตุผลยกเลิก: ':'หมายเหตุ: ')+esc(o.returnNote)+'</div>':'')+
       '</div></div>'+
       '<div class="trk"><input type="text" placeholder="เลขพัสดุ" value="'+esc(o.tracking)+'" data-orig="'+esc(o.tracking)+'" data-trk autocomplete="off">'+
         '<button class="cam" data-act="scan" title="สแกนเลขพัสดุ">'+CAM+'</button><button class="sv hide" data-act="save">บันทึก</button></div>'+
@@ -425,7 +437,7 @@
     const el=$('o_'+id); if(el) el.classList.toggle('sel',on);
     paintBar();
   }
-  function selectAll(){ orders.forEach(o=>sel.add(o.id)); render(); }
+  function selectAll(){ orders.forEach(o=>{ if(o.status!=='ยกเลิก') sel.add(o.id); }); render(); }
   function clearSel(){ sel.clear(); render(); paintBar(); }
 
   $('list').addEventListener('click',e=>{
@@ -433,7 +445,7 @@
     const id=card.dataset.id, act=(e.target.closest('[data-act]')||{}).dataset;
     if(e.target.closest('a')) return;
     if(!act) return;
-    if(act.act==='sel') toggleSel(id);
+    if(act.act==='sel'){ if(card.classList.contains('cx')) return toast('ออเดอร์นี้ลูกค้ายกเลิกแล้ว ไม่ต้องจัดส่ง','bad'); toggleSel(id); }
     if(act.act==='scan') openScan('assign', id);
     if(act.act==='save') saveTrack(id, card.querySelector('[data-trk]').value);
   });
@@ -592,7 +604,30 @@
   }
 
   // ---------- เริ่มต้น ----------
-  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') load(); });
+  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter'){ closeQS(); load(); } if(e.key==='Escape') closeQS(); });
+  // ---------- dropdown รายการใกล้เคียงในช่องค้นหา ----------
+  let qT=0, qSeq=0, qRes=[];
+  function closeQS(){ clearTimeout(qT); qSeq++; $('qsugg').classList.add('hide'); }
+  function hlq(text,q){ const s=String(text==null?'':text), i=q?s.toLowerCase().indexOf(q.toLowerCase()):-1;
+    return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(s.slice(i,i+q.length))+'</mark>'+esc(s.slice(i+q.length)); }
+  $('q').addEventListener('input',()=>{
+    clearTimeout(qT); const q=$('q').value.trim(), qd=q.replace(/\D/g,'');
+    if(q.length<2 || (/^[\d\s-]+$/.test(q) && qd.length<3)){ closeQS(); if(!q) load(); return; }
+    qT=setTimeout(()=>{ const my=++qSeq;
+      $('qsugg').innerHTML='<div>กำลังค้นหา...</div>'; $('qsugg').classList.remove('hide');
+      api('searchOrders', q).then(list=>{ if(my!==qSeq) return; qRes=list;
+        $('qsugg').innerHTML= list.length ? list.slice(0,15).map((o,i)=>'<div data-i="'+i+'"><b>'+hlq(o.name,q)+'</b> · '+(qd.length>=3?hlq(o.phone,qd):esc(o.phone))+
+          '<small>'+(o.tracking?'📦 '+hlq(o.tracking,q.toUpperCase())+' · ':'')+esc(o.status)+' · รับ '+thDate(o.date)+' · '+esc(o.items)+'</small></div>').join('') : '<div>ไม่พบรายการที่ใกล้เคียง</div>';
+      }).catch(()=>{ if(my===qSeq) closeQS(); });
+    },300);
+  });
+  $('qsugg').addEventListener('click',e=>{
+    e.stopPropagation(); const d=e.target.closest('[data-i]'); if(!d) return; const o=qRes[+d.dataset.i]; closeQS();
+    $('q').value=o.tracking||o.phone; F.status=''; D.oFrom=D.oTo=D.sFrom=D.sTo=''; buildStatusChips(); paintDates();
+    load(()=>{ const el=$('o_'+o.id); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } });
+  });
+  $('q').addEventListener('click',e=>e.stopPropagation());
+  document.addEventListener('click',()=>$('qsugg').classList.add('hide'));
   buildStatusChips(); paintDates();
   if(localStorage.getItem('hd_pin')) load(); else showGate();
   $('pinBtn').onclick=submitPin;
