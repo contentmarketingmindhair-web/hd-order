@@ -63,6 +63,14 @@ function buildChips(boxId, list, key, cls, inner){
     box.appendChild(b);
   });
 }
+const AV = v => '<span class="av">'+esc(v.replace(/^[เแโใไ]/,'').charAt(0))+'</span>'+esc(v);
+// แอดมิน: เห็นแค่ชื่อเดียว (ชื่อตัวเองตอนสร้าง / ชื่อเจ้าของออเดอร์ตอนแก้ไข) ; เจ้าของ/HR เลือกได้ทุกชื่อ
+function setAdminChips(name){
+  const own = ME && ME.role === 'admin';
+  buildChips('admins', own ? [name || ME.who] : CFG.admins, 'admin', null, AV);
+  if (own) state.admin = name || ME.who;
+  refreshChips('admins','admin');
+}
 function refreshChips(boxId, key){ [...$(boxId).children].forEach(b => b.classList.toggle('on', b.dataset.v === state[key])); }
 function hello(){
   if (!ME) { $('hello').textContent = ''; return; }
@@ -160,6 +168,7 @@ function resetForm(){
   $('name').value = ''; $('phone').value = ''; $('address').value = ''; $('phoneErr').style.display = 'none';
   state.channel = ''; refreshChips('channels','channel');
   CFG.products.forEach(p => setQty(p.id, 0));
+  if (ME && ME.role === 'admin') setAdminChips(ME.who);
   state.editId = ''; state.editOrder = null; $('editBanner').classList.remove('show'); $('ordX').classList.add('hide');
   $('saveBtn').textContent = 'บันทึก';
 }
@@ -195,7 +204,7 @@ function hl(text, q){
 function statusTag(o){
   if (!o.status) return '';
   const cls = o.status === 'จัดส่งแล้ว' ? 'st-ship' : o.status === 'ตีกลับ' ? 'st-ret' : o.status === 'ยกเลิก' ? 'st-cx' : 'st-wait';
-  return '<span class="tag '+cls+'">'+esc(o.status)+(o.tracking ? ' · '+esc(o.tracking) : '')+'</span>';
+  return '<span class="tag '+cls+'">'+esc(o.status)+'</span>'+(o.tracking ? '<span class="tag trk">📦 '+esc(o.tracking.split(',').join(' · '))+(o.tracking.indexOf(',')>0 ? ' ('+o.tracking.split(',').length+' กล่อง)' : '')+'</span>' : '');
 }
 async function doSearch(){
   const q = $('q').value.trim();
@@ -243,11 +252,11 @@ $('sugg').addEventListener('click', e => { e.stopPropagation(); const it = e.tar
 function loadForEdit(i){
   const o = lastResults[i]; if (!o) return;
   state.editId = o.id; setDate(o.date);
-  state.admin = o.admin; refreshChips('admins','admin');
+  state.admin = o.admin; setAdminChips(o.admin);
   $('name').value = o.name; $('phone').value = o.phone; $('address').value = o.address || ''; $('phoneErr').style.display = 'none';
   state.channel = o.channel; refreshChips('channels','channel');
   CFG.products.forEach(p => setQty(p.id, (o.qty || {})[p.id] || 0));
-  $('editId').textContent = o.id; $('editBanner').classList.add('show');
+  $('editId').textContent = o.id + (ME && ME.who !== o.admin ? ' (ออเดอร์ของแอดมิน' + o.admin + ' · การแก้ไขจะถูกบันทึกในประวัติ)' : ''); $('editBanner').classList.add('show');
   $('saveBtn').textContent = 'บันทึกการแก้ไข';
   state.editOrder = o; renderOrdX(); loadOrdHist(o.id);
   showTab('form'); window.scrollTo({ top:0 });
@@ -273,14 +282,14 @@ async function loadOrdHist(id){
   try {
     const list = await api('listHistory', 20, id);
     if (state.editId !== id) return;
-    $('ordHist').innerHTML = list.length ? list.map(h => histRow(h, false)).join('') : '<div class="hint">ยังไม่มีประวัติของออเดอร์นี้ (ออเดอร์ที่บันทึกก่อนเปิดระบบประวัติ)</div>';
+    $('ordHist').innerHTML = list.length ? list.map(h => histRow(h, false)).join('') : '<div class="hint">ออเดอร์นี้ยังไม่เคยถูกแก้ไขหรือยกเลิก</div>';
   } catch(e) {}
 }
 async function loadHistory(){
   $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
   try {
     const list = await api('listHistory', 50);
-    $('histList').innerHTML = list.length ? list.map(h => histRow(h, true)).join('') : '<div class="empty">ยังไม่มีประวัติ</div>';
+    $('histList').innerHTML = list.length ? list.map(h => histRow(h, true)).join('') : '<div class="empty">ยังไม่มีการแก้ไขหรือยกเลิกออเดอร์</div>';
   } catch(e) { $('histList').innerHTML = '<div class="empty">โหลดประวัติไม่สำเร็จ: '+esc(e.message)+'</div>'; }
 }
 $('histRef').onclick = loadHistory;
@@ -382,13 +391,12 @@ async function boot(){
   $('logout').classList.remove('hide');
   const own = ME.role === 'admin';
   $('admins').classList.toggle('me-lock', own);
-  buildChips('admins', own ? [ME.who] : CFG.admins, 'admin', null, v => '<span class="av">'+esc(v.replace(/^[เแโใไ]/,'').charAt(0))+'</span>'+esc(v));
+  setAdminChips(own ? ME.who : '');
   buildChips('channels', CFG.channels, 'channel', v => v === 'Facebook' ? 'fb' : 'line', v => (ICON[v] || '') + esc(v));
   buildProducts(); updateTotal();
   const a = own ? ME.who : localStorage.getItem('hd_admin');
   if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
   hello();
-  if (own) $('q').placeholder = 'ค้นหาออเดอร์ของ' + ME.who + ' · ชื่อ / เบอร์';
 }
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
