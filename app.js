@@ -201,6 +201,20 @@ function hl(text, q){
   if (i < 0) return esc(s);
   return esc(s.slice(0,i)) + '<mark>' + esc(s.slice(i,i+q.length)) + '</mark>' + esc(s.slice(i+q.length));
 }
+// ---------- คัดลอกเลขพัสดุส่งลูกค้า ----------
+function trackText(o){ const t = String(o.tracking||'').split(',').filter(Boolean); return t.length ? 'เลขพัสดุคือ\n' + t.join('\n') : ''; }
+function copyBtn(o){ return o.tracking ? '<button type="button" class="cpy" data-cpy="'+esc(o.id)+'">📋 คัดลอกเลขพัสดุส่งลูกค้า</button>' : ''; }
+async function copyText(txt){
+  try { await navigator.clipboard.writeText(txt); }
+  catch(e) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('คัดลอกแล้ว วางในแชทลูกค้าได้เลย', 'ok');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cpy]'); if (!b) return;
+  e.stopPropagation();
+  const o = lastResults.find(x => x.id === b.dataset.cpy) || (state.editOrder && state.editOrder.id === b.dataset.cpy ? state.editOrder : null);
+  if (o) copyText(trackText(o));
+}, true);
 function statusTag(o){
   if (!o.status) return '';
   const cls = o.status === 'จัดส่งแล้ว' ? 'st-ship' : o.status === 'ตีกลับ' ? 'st-ret' : o.status === 'ยกเลิก' ? 'st-cx' : 'st-wait';
@@ -220,7 +234,7 @@ async function doSearch(){
         '<div class="meta"><span class="tag">📞 '+esc(o.phone)+'</span><span class="tag">📅 '+esc(o.dateText)+'</span>'+
           '<span class="tag '+(o.channel==='Facebook'?'fb':'line')+'">'+esc(o.channel)+'</span><span class="tag">แอดมิน '+esc(o.admin)+'</span>'+statusTag(o)+'</div>'+
         (o.address ? '<div class="it">📍 '+esc(o.address)+'</div>' : '')+
-        '<div class="it">'+esc(o.items)+'</div>'+
+        '<div class="it">'+esc(o.items)+'</div>'+copyBtn(o)+
         '<div class="edit"><span>'+esc(o.id)+'</span><b>แก้ไข ›</b></div>'+
       '</div>').join('');
   } catch(e) { $('results').innerHTML = '<div class="empty">ค้นหาไม่สำเร็จ: '+esc(e.message)+'</div>'; }
@@ -267,7 +281,7 @@ function renderOrdX(){
   const o = state.editOrder; if (!o) return;
   const cx = o.status === 'ยกเลิก';
   $('ordX').classList.remove('hide');
-  $('ordXSt').innerHTML = 'สถานะ: ' + statusTag(o) + (cx && o.returnNote ? ' <small>(' + esc(o.returnNote) + ')</small>' : '');
+  $('ordXSt').innerHTML = 'สถานะ: ' + statusTag(o) + (cx && o.returnNote ? ' <small>(' + esc(o.returnNote) + ')</small>' : '') + copyBtn(o);
   $('cxCard').classList.remove('hide');
   $('cxBtn').classList.toggle('hide', cx || o.status === 'จัดส่งแล้ว');
   $('rsBtn').classList.toggle('hide', !cx);
