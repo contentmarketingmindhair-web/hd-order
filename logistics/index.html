@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>โลจิสติกส์ HD Expert</title>
+<link rel="icon" href="../icon.svg">
+<script src="config.js"></script>
+<meta charset="utf-8">
+<meta name="theme-color" content="#FFC400">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{
+    --brand:#FFC400; --brand-d:#1a1a1a; --brand-l:#FFF6D1; --brand-m:#FFE07A;
+    --ink:#0f172a; --ink2:#334155; --mute:#64748b; --line:#e2e8f0; --bg:#fafaf7;
+    --green:#16a34a; --danger:#e11d48; --blue:#2563eb;
+    --r:18px; --r-s:12px;
+    --sh1:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.06);
+    --sh2:0 10px 24px rgba(245,176,0,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45;
+    background-image:radial-gradient(1200px 400px at 50% -200px,#fff3c4 0,transparent 70%)}
+  button{font:inherit}
+  header{position:sticky;top:0;z-index:20;padding:14px 16px 12px;
+    background:linear-gradient(135deg,#FFD84D 0%,#FFC400 55%,#F5B000 100%);color:#111;box-shadow:0 6px 24px rgba(245,176,0,.28)}
+  .hwrap{max-width:640px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .logo{width:42px;height:42px;border-radius:13px;background:#111;color:#FFC400;display:grid;place-items:center;font-weight:700;font-size:15px}
+  .brand h1{margin:0;font-size:19px;font-weight:700}
+  .brand p{margin:0;font-size:12.5px;opacity:.8}
+  .brand a{margin-left:auto;font-size:13px;color:#111;background:rgba(255,255,255,.55);padding:6px 12px;border-radius:999px;text-decoration:none;font-weight:600}
+  .tabs{display:flex;background:rgba(0,0,0,.1);border-radius:14px;padding:4px;gap:4px}
+  .tab{flex:1;border:0;background:transparent;color:#3b3b3b;font-size:14.5px;font-weight:500;padding:9px 0;border-radius:10px;cursor:pointer}
+  .tab.on{background:#111;color:#FFC400;font-weight:600}
+  main{max-width:640px;margin:0 auto;padding:14px 12px 140px}
+  .card{background:#fff;border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:var(--sh1);border:1px solid rgba(226,232,240,.7)}
+  .lbl{display:block;font-weight:600;font-size:14px;color:var(--ink2);margin-bottom:8px}
+  .sm-l{font-size:12.5px;color:var(--mute);margin:0 0 4px}
+  input[type=text],input[type=search],textarea{width:100%;font:inherit;font-size:16px;padding:11px 13px;border:1.5px solid var(--line);border-radius:var(--r-s);
+    background:#f8fafc;color:var(--ink);-webkit-appearance:none;appearance:none;min-height:46px}
+  input:focus,textarea:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px rgba(255,196,0,.3)}
+  textarea{resize:vertical;min-height:64px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{min-width:0}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn{border:0;border-radius:14px;background:linear-gradient(135deg,#FFD84D,#FFC400);color:#111;font-size:15.5px;font-weight:600;padding:12px 18px;cursor:pointer;box-shadow:var(--sh2);white-space:nowrap}
+  .btn:active{transform:scale(.97)} .btn:disabled{opacity:.6}
+  .btn.dark{background:#111;color:#FFC400;box-shadow:none}
+  .btn.ghost{background:#fff;color:var(--ink2);border:1.5px solid var(--line);box-shadow:none}
+  .btn.red{background:var(--danger);color:#fff;box-shadow:none}
+  .btn.full{width:100%}
+  .scanbig{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;font-size:17px}
+  .ic{width:22px;height:22px;flex:none}
+  .datebtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;font:inherit;font-size:14.5px;padding:10px 12px;border:1.5px solid var(--line);
+    border-radius:var(--r-s);background:#f8fafc;color:var(--ink);height:46px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;line-height:1.2}
+  .datebtn.empty span{color:#94a3b8}
+  .datebtn i{font-style:normal;color:var(--mute);font-size:18px;line-height:1;padding:0 2px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;color:var(--ink2);cursor:pointer}
+  .chip.on{border-color:var(--brand);background:var(--brand);color:#111;font-weight:600}
+  details.flt summary{cursor:pointer;font-weight:600;font-size:14.5px;color:var(--ink2);list-style:none;display:flex;justify-content:space-between}
+  details.flt summary::-webkit-details-marker{display:none}
+  details.flt[open] summary{margin-bottom:10px}
+  .flt-b{display:grid;gap:10px}
+  .hint{color:var(--mute);font-size:13px;padding:2px 4px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .hint button{border:0;background:none;color:var(--ink);font-weight:600;text-decoration:underline;cursor:pointer;font-size:13px}
+  .o{background:#fff;border-radius:var(--r);padding:12px 14px;margin-bottom:10px;border:2px solid transparent;box-shadow:var(--sh1);transition:border-color .15s,background .15s}
+  .o.sel{border-color:var(--brand);background:#fffbea}
+  .o.flash{animation:fl 1.2s}
+  @keyframes fl{0%,40%{box-shadow:0 0 0 6px rgba(255,196,0,.7)}100%{box-shadow:var(--sh1)}}
+  .o .top{display:flex;gap:10px;align-items:flex-start}
+  .o .ck{width:26px;height:26px;border-radius:8px;border:2px solid #cbd5e1;flex:none;display:grid;place-items:center;cursor:pointer;margin-top:2px;background:#fff}
+  .o.sel .ck{background:#111;border-color:#111;color:#FFC400}
+  .o .ck svg{width:16px;height:16px;display:none} .o.sel .ck svg{display:block}
+  .o .main{flex:1;min-width:0;cursor:pointer}
+  .o .nm{font-weight:600;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+  .o .nm span:last-child{font-weight:700;white-space:nowrap;font-size:14.5px}
+  .o .ln{font-size:13.5px;color:var(--ink2);margin-top:3px;word-break:break-word}
+  .o .ln a{color:var(--blue);text-decoration:none}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .tag{font-size:12px;background:#f1f5f9;color:var(--ink2);padding:3px 9px;border-radius:999px}
+  .st{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
+  .st.w{background:#fef3c7;color:#92400e} .st.s{background:#dcfce7;color:#166534} .st.r{background:#ffe4e6;color:#9f1239}
+  .trk{display:flex;gap:6px;margin-top:10px}
+  .trk input{flex:1;min-height:42px;padding:8px 11px;font-size:15px;font-family:ui-monospace,Menlo,monospace;letter-spacing:.3px}
+  .trk button{flex:none;border:0;border-radius:11px;padding:0 12px;min-height:42px;cursor:pointer;font-weight:600;font-size:14px}
+  .trk .cam{background:#111;color:#FFC400;width:46px;padding:0;display:grid;place-items:center}
+  .trk .sv{background:var(--brand);color:#111}
+  .trk .sv.hide{display:none}
+  .empty{text-align:center;color:var(--mute);padding:28px 0;font-size:14.5px}
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+  .bar-in{max-width:640px;margin:0 auto;background:rgba(15,23,42,.95);backdrop-filter:blur(12px);border-radius:20px;padding:12px;box-shadow:0 12px 32px rgba(15,23,42,.3);color:#fff}
+  .bar-t{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}
+  .bar-t b{font-size:18px;color:#FFC400}
+  .bar-t button{border:0;background:none;color:#cbd5e1;text-decoration:underline;cursor:pointer;font-size:13px}
+  .bar .datebtn{background:#1e293b;border-color:#334155;color:#fff}
+  .bar-r{display:flex;gap:8px}
+  .bar-r>*:first-child{flex:1}
+  .rl{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+  .rl:first-child{border-top:0}
+  .rl div{flex:1;min-width:0;font-size:14px}
+  .rl b{font-size:15px}
+  .rl small{display:block;color:var(--mute);font-size:12.5px}
+  .rl button{border:0;background:#f1f5f9;border-radius:10px;width:34px;height:34px;cursor:pointer;font-size:16px;flex:none}
+  .sugg{border:1.5px solid var(--line);border-radius:12px;margin-top:6px;max-height:300px;overflow:auto}
+  .sugg div{padding:9px 12px;border-top:1px solid var(--line);cursor:pointer;font-size:14.5px}
+  .sugg div:first-child{border-top:0}
+  .sugg div:active,.sugg div:hover{background:var(--brand-l)}
+  .sugg small{display:block;color:var(--mute);font-size:12.5px}
+  .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%) translateY(-160px);background:#0f172a;color:#fff;padding:12px 18px;border-radius:14px;z-index:90;
+    transition:transform .3s cubic-bezier(.2,.9,.3,1.2);max-width:92%;text-align:center;font-size:15px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast.ok{background:var(--green)} .toast.bad{background:var(--danger)}
+  .ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  @media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
+  .sheet h3{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+  .sheet h3 button{border:0;background:#f1f5f9;width:34px;height:34px;border-radius:10px;font-size:18px;cursor:pointer}
+  #reader{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:60px}
+  #reader video{border-radius:14px}
+  .scan-alt{display:grid;gap:8px;margin-top:10px}
+  .photo{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:15px;cursor:pointer;font-weight:600;font-size:16.5px;background:linear-gradient(135deg,#FFD84D,#FFC400);color:#111;box-shadow:var(--sh2)}
+  #reader.nocam{background:transparent;min-height:0}
+  .photo input{display:none}
+  .cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .cal-h b{font-size:15.5px}
+  .cal-h button{width:38px;height:38px;border:0;border-radius:10px;background:#f1f5f9;font-size:20px;cursor:pointer}
+  .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .cal-w{font-size:12px;color:var(--mute);padding:4px 0}
+  .cal-d{height:40px;border:0;border-radius:10px;background:transparent;font-size:15px;color:var(--ink);cursor:pointer}
+  .cal-d.today{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--brand-m)}
+  .cal-d.on{background:var(--brand);color:#111;font-weight:600}
+  .cal-f{margin-top:10px;display:flex;justify-content:space-between}
+  .cal-f button{border:0;background:var(--brand-l);font-weight:600;padding:9px 14px;border-radius:10px;cursor:pointer}
+  .cal-f button.clr{background:#f1f5f9;color:var(--mute)}
+  .gate{position:fixed;inset:0;z-index:95;background:linear-gradient(135deg,#FFD84D,#FFC400 55%,#F5B000);display:flex;align-items:center;justify-content:center;padding:20px}
+  .gate-in{background:#fff;border-radius:22px;padding:24px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+  .gate-in .logo{margin:0 auto 10px;width:56px;height:56px;font-size:19px}
+  .gate-in h2{margin:0 0 4px;font-size:20px} .gate-in p{margin:0 0 14px;color:var(--mute);font-size:14px}
+  .gate-in input{width:100%;font:inherit;font-size:20px;text-align:center;letter-spacing:4px;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px}
+  .gate-err{color:var(--danger);font-size:13.5px;margin-top:8px;display:none}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="brand">
+      <div class="logo">HD</div>
+      <div><h1>HD Expert</h1><p>โลจิสติกส์ · จัดส่งและตีกลับ</p></div>
+    </div>
+    <div class="tabs">
+      <button class="tab on" id="tabShip" onclick="showTab('ship')">จัดส่ง</button>
+      <button class="tab" id="tabRet" onclick="showTab('ret')">ของตีกลับ</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ====== จัดส่ง ====== -->
+  <section id="shipView">
+    <div class="card">
+      <button class="btn dark scanbig" onclick="openScan('find')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+        สแกนเลขพัสดุ เพื่อหา/เลือกออเดอร์
+      </button>
+    </div>
+
+    <div class="card">
+      <details class="flt" open>
+        <summary><span>🔎 ค้นหาและกรอง</span><span id="fltSum" style="font-weight:500;color:var(--mute);font-size:13px"></span></summary>
+        <div class="flt-b">
+          <input type="search" id="q" placeholder="ชื่อลูกค้า / เบอร์โทร / เลขพัสดุ" autocomplete="off">
+          <div>
+            <p class="sm-l">วันที่รับออเดอร์</p>
+            <div class="g2"><button class="datebtn" data-d="oFrom"></button><button class="datebtn" data-d="oTo"></button></div>
+          </div>
+          <div>
+            <p class="sm-l">วันที่จัดส่ง</p>
+            <div class="g2"><button class="datebtn" data-d="sFrom"></button><button class="datebtn" data-d="sTo"></button></div>
+          </div>
+          <div>
+            <p class="sm-l">สถานะ</p>
+            <div class="chips" id="stChips"></div>
+          </div>
+          <div class="row"><button class="btn ghost" style="flex:1" onclick="clearFilter()">ล้างตัวกรอง</button><button class="btn" style="flex:2" onclick="load()">ค้นหา</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="hint" id="cnt"></div>
+    <div id="list"><div class="empty">กำลังโหลด...</div></div>
+  </section>
+
+  <!-- ====== ของตีกลับ ====== -->
+  <section id="retView" class="hide">
+    <div class="card">
+      <label class="lbl">1. เพิ่มรายการที่ตีกลับ (เพิ่มได้หลายรายการ)</label>
+      <button class="btn dark scanbig" onclick="openScan('ret')">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+        สแกนเลขพัสดุที่ตีกลับ
+      </button>
+      <div style="height:10px"></div>
+      <input type="search" id="rq" placeholder="หรือพิมพ์ ชื่อ / เบอร์ / เลขพัสดุ" autocomplete="off">
+      <div class="sugg hide" id="rsugg"></div>
+    </div>
+
+    <div class="card">
+      <label class="lbl">2. รายการที่จะบันทึกว่าตีกลับ (<span id="rCount">0</span>)</label>
+      <div id="rList"><div class="empty" style="padding:12px 0">ยังไม่มีรายการ</div></div>
+    </div>
+
+    <div class="card">
+      <label class="lbl">3. วันที่ตีกลับ และหมายเหตุ</label>
+      <button class="datebtn" data-d="rDate"></button>
+      <div style="height:8px"></div>
+      <textarea id="rNote" placeholder="หมายเหตุ เช่น ลูกค้าไม่รับสาย / ที่อยู่ไม่ถูกต้อง / ปฏิเสธรับ"></textarea>
+      <div style="height:10px"></div>
+      <button class="btn red full" id="rSave" onclick="saveReturns()">บันทึกตีกลับ</button>
+    </div>
+
+    <div class="hint"><span>ของตีกลับล่าสุด</span><button onclick="loadRecentReturns()">รีเฟรช</button></div>
+    <div id="rRecent"></div>
+  </section>
+</main>
+
+<!-- แถบล่าง: ทำเครื่องหมายจัดส่งหลายรายการ -->
+<div class="bar hide" id="bar">
+  <div class="bar-in">
+    <div class="bar-t"><span>เลือกแล้ว <b id="selN">0</b> รายการ</span><button onclick="clearSel()">ยกเลิกที่เลือก</button></div>
+    <div class="bar-r">
+      <button class="datebtn" data-d="shipDate"></button>
+      <button class="btn" id="shipBtn" onclick="saveShipped()">บันทึกจัดส่ง</button>
+    </div>
+    <div style="text-align:center;margin-top:8px"><button onclick="resetSel()" style="border:0;background:none;color:#94a3b8;font-size:12.5px;text-decoration:underline;cursor:pointer">ย้อนสถานะที่เลือกกลับเป็น "รอจัดส่ง"</button></div>
+  </div>
+</div>
+
+<!-- หน้าต่างสแกน -->
+<div class="ov hide" id="scanOv">
+  <div class="sheet">
+    <h3><span id="scanTitle">สแกนบาร์โค้ด</span><button onclick="closeScan()">✕</button></h3>
+    <div id="reader"></div>
+    <div id="scanMsg" class="hint" style="padding:8px 2px 0"></div>
+    <div class="scan-alt">
+      <label class="photo"><input type="file" accept="image/*" capture="environment" id="photoIn">📸 ถ่ายรูปบาร์โค้ด</label>
+      <div class="row"><input type="text" id="manual" placeholder="หรือพิมพ์เลขพัสดุ" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="useManual()">ตกลง</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ปฏิทิน -->
+<div class="ov hide" id="calOv">
+  <div class="sheet"><div id="cal"></div></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- รหัส PIN ทีม -->
+<div class="gate hide" id="gate">
+  <div class="gate-in">
+    <div class="logo">HD</div>
+    <h2>โลจิสติกส์ HD Expert</h2>
+    <p>ใส่รหัส PIN ของทีมเพื่อเข้าใช้งาน</p>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="รหัส PIN">
+    <button class="btn full" id="pinBtn">เข้าใช้งาน</button>
+    <div class="gate-err" id="pinErr"></div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const fmt = n => Number(n).toLocaleString('th-TH');
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pad2 = n => String(n).padStart(2,'0');
+  const todayStr = () => { const d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); };
+  const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const TH_MF=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const TH_D=['อา','จ','อ','พ','พฤ','ศ','ส'];
+  const thDate = v => { if(!v) return ''; const [y,m,d]=v.split('-').map(Number); return d+' '+TH_M[m-1]+' '+String(y+543).slice(-2); };
+  const ST = { 'รอจัดส่ง':'w', 'จัดส่งแล้ว':'s', 'ตีกลับ':'r' };
+  const normT = s => String(s||'').toUpperCase().replace(/[^0-9A-Z\-]/g,'');
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
+  const CAM = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M14 8v8M17 8v8"/></svg>';
+
+  function toast(msg, kind){ const t=$('toast'); t.textContent=msg; t.className='toast show '+(kind||''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',3000); }
+  function run(fn, args, ok, bad){
+    api(fn, ...args).then(ok).catch(e=>{ toast((e&&e.message)||'เกิดข้อผิดพลาด','bad'); if(bad) bad(e); });
+  }
+
+  // ---------- เชื่อมข้อมูลกับ Google Sheet (Apps Script API เดียวกับหน้าแอดมิน) ----------
+  async function api(action, ...args){
+    const res = await fetch(window.HD_API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action, args, pin: localStorage.getItem('hd_pin') || '' }) });
+    const out = await res.json();
+    if(!out.ok){ if(/PIN/i.test(out.error||'')) showGate(out.error); throw new Error(out.error||'เกิดข้อผิดพลาด'); }
+    return out.data;
+  }
+  function showGate(msg){
+    $('gate').classList.remove('hide');
+    if(msg && localStorage.getItem('hd_pin')){ $('pinErr').textContent='รหัส PIN ไม่ถูกต้อง'; $('pinErr').style.display='block'; }
+    setTimeout(()=>$('pin').focus(),50);
+  }
+  async function submitPin(){
+    const p=$('pin').value.trim(); if(!p) return;
+    localStorage.setItem('hd_pin',p); $('pinBtn').disabled=true; $('pinBtn').textContent='กำลังตรวจสอบ...';
+    try{ await api('config'); $('gate').classList.add('hide'); $('pinErr').style.display='none'; load(); }
+    catch(e){} finally{ $('pinBtn').disabled=false; $('pinBtn').textContent='เข้าใช้งาน'; }
+  }
+
+  // ---------- วันที่ (ปฏิทินไทย พ.ศ.) ----------
+  const D = { oFrom:'', oTo:'', sFrom:'', sTo:'', shipDate:todayStr(), rDate:todayStr() };
+  const D_PH = { oFrom:'ตั้งแต่', oTo:'ถึง', sFrom:'ตั้งแต่', sTo:'ถึง', shipDate:'วันที่จัดส่ง', rDate:'วันที่ตีกลับ' };
+  const D_REQ = { shipDate:1, rDate:1 };
+  function paintDates(){
+    document.querySelectorAll('[data-d]').forEach(b=>{
+      const k=b.dataset.d, v=D[k];
+      b.classList.toggle('empty',!v);
+      b.innerHTML='<span>'+(v?(k==='shipDate'?'ส่ง ':'')+thDate(v):D_PH[k])+'</span>'+(v&&!D_REQ[k]?'<i data-clr="'+k+'">×</i>':'<i>📅</i>');
+    });
+    const parts=[];
+    if(D.oFrom||D.oTo) parts.push('รับ '+(thDate(D.oFrom)||'…')+'–'+(thDate(D.oTo)||'…'));
+    if(D.sFrom||D.sTo) parts.push('ส่ง '+(thDate(D.sFrom)||'…')+'–'+(thDate(D.sTo)||'…'));
+    if(F.status) parts.push(F.status);
+    $('fltSum').textContent=parts.join(' · ');
+  }
+  let calKey='', calY, calM;
+  document.addEventListener('click',e=>{
+    const c=e.target.closest('[data-clr]');
+    if(c){ e.stopPropagation(); D[c.dataset.clr]=''; paintDates(); return; }
+    const b=e.target.closest('[data-d]'); if(!b) return;
+    calKey=b.dataset.d; const v=D[calKey]||todayStr(); const [y,m]=v.split('-').map(Number);
+    calY=y; calM=m-1; renderCal(); $('calOv').classList.remove('hide');
+  });
+  function renderCal(){
+    const sel=D[calKey], today=todayStr();
+    const first=new Date(calY,calM,1).getDay(), days=new Date(calY,calM+1,0).getDate();
+    let h='<div class="cal-h"><button type="button" data-nav="-1">‹</button><b>'+TH_MF[calM]+' '+(calY+543)+'</b><button type="button" data-nav="1">›</button></div><div class="cal-g">';
+    h+=TH_D.map(d=>'<span class="cal-w">'+d+'</span>').join('');
+    for(let i=0;i<first;i++) h+='<span></span>';
+    for(let d=1;d<=days;d++){ const v=calY+'-'+pad2(calM+1)+'-'+pad2(d);
+      h+='<button type="button" class="cal-d'+(v===sel?' on':'')+(v===today?' today':'')+'" data-v="'+v+'">'+d+'</button>'; }
+    h+='</div><div class="cal-f">'+(D_REQ[calKey]?'<span></span>':'<button type="button" class="clr" data-v="">ไม่กำหนด</button>')+'<button type="button" data-v="'+today+'">วันนี้</button></div>';
+    $('cal').innerHTML=h;
+  }
+  $('calOv').addEventListener('click',e=>{
+    if(e.target===$('calOv')) return $('calOv').classList.add('hide');
+    const n=e.target.closest('[data-nav]');
+    if(n){ calM+=Number(n.dataset.nav); if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} return renderCal(); }
+    const b=e.target.closest('[data-v]');
+    if(b){ D[calKey]=b.dataset.v; $('calOv').classList.add('hide'); paintDates(); }
+  });
+
+  // ---------- จัดส่ง ----------
+  const F = { status:'รอจัดส่ง' };
+  let orders=[]; const sel=new Set();
+  function buildStatusChips(){
+    const opts=[['','ทั้งหมด'],['รอจัดส่ง','รอจัดส่ง'],['จัดส่งแล้ว','จัดส่งแล้ว'],['ตีกลับ','ตีกลับ']];
+    $('stChips').innerHTML=opts.map(o=>'<button class="chip'+(F.status===o[0]?' on':'')+'" data-st="'+o[0]+'">'+o[1]+'</button>').join('');
+  }
+  $('stChips').addEventListener('click',e=>{ const b=e.target.closest('[data-st]'); if(!b) return; F.status=b.dataset.st; buildStatusChips(); paintDates(); load(); });
+  function clearFilter(){ D.oFrom=D.oTo=D.sFrom=D.sTo=''; $('q').value=''; F.status=''; buildStatusChips(); paintDates(); load(); }
+
+  function load(then){
+    $('list').innerHTML='<div class="empty">กำลังโหลด...</div>';
+    run('listLogistics',[{ q:$('q').value.trim(), status:F.status, orderFrom:D.oFrom, orderTo:D.oTo, shipFrom:D.sFrom, shipTo:D.sTo }], list=>{
+      orders=list; render(); if(then) then();
+    }, ()=>{ $('list').innerHTML='<div class="empty">โหลดไม่สำเร็จ</div>'; });
+  }
+
+  function cardHtml(o){
+    return '<div class="o'+(sel.has(o.id)?' sel':'')+'" id="o_'+esc(o.id)+'" data-id="'+esc(o.id)+'">'+
+      '<div class="top"><div class="ck" data-act="sel">'+CHECK+'</div><div class="main" data-act="sel">'+
+        '<div class="nm"><span>'+esc(o.name)+'</span><span>'+fmt(o.total)+' ฿</span></div>'+
+        '<div class="ln">📞 <a href="tel:'+esc(String(o.phone).replace(/\D/g,''))+'">'+esc(o.phone)+'</a></div>'+
+        (o.address?'<div class="ln">📍 '+esc(o.address)+'</div>':'')+
+        '<div class="ln">📦 '+esc(o.items)+'</div>'+
+        '<div class="meta"><span class="st '+(ST[o.status]||'w')+'">'+esc(o.status)+(o.status==='จัดส่งแล้ว'&&o.shipDate?' '+thDate(o.shipDate):'')+(o.status==='ตีกลับ'&&o.returnDate?' '+thDate(o.returnDate):'')+'</span>'+
+          '<span class="tag">รับ '+thDate(o.date)+'</span><span class="tag">แอดมิน '+esc(o.admin)+'</span><span class="tag">'+esc(o.channel)+'</span></div>'+
+        (o.returnNote?'<div class="ln" style="color:#9f1239">หมายเหตุ: '+esc(o.returnNote)+'</div>':'')+
+      '</div></div>'+
+      '<div class="trk"><input type="text" placeholder="เลขพัสดุ" value="'+esc(o.tracking)+'" data-orig="'+esc(o.tracking)+'" data-trk autocomplete="off">'+
+        '<button class="cam" data-act="scan" title="สแกนเลขพัสดุ">'+CAM+'</button><button class="sv hide" data-act="save">บันทึก</button></div>'+
+    '</div>';
+  }
+  function render(){
+    if(!orders.length){ $('list').innerHTML='<div class="empty">ไม่พบออเดอร์ตามเงื่อนไข</div>'; $('cnt').innerHTML=''; return; }
+    $('cnt').innerHTML='<span>พบ '+orders.length+' ออเดอร์</span><button onclick="selectAll()">เลือกทั้งหมด</button>';
+    $('list').innerHTML=orders.map(cardHtml).join('');
+    paintBar();
+  }
+  function paintBar(){
+    $('selN').textContent=sel.size;
+    $('bar').classList.toggle('hide', !sel.size || $('shipView').classList.contains('hide'));
+  }
+  function toggleSel(id, on){
+    if(on===undefined) on=!sel.has(id);
+    on?sel.add(id):sel.delete(id);
+    const el=$('o_'+id); if(el) el.classList.toggle('sel',on);
+    paintBar();
+  }
+  function selectAll(){ orders.forEach(o=>sel.add(o.id)); render(); }
+  function clearSel(){ sel.clear(); render(); paintBar(); }
+
+  $('list').addEventListener('click',e=>{
+    const card=e.target.closest('.o'); if(!card) return;
+    const id=card.dataset.id, act=(e.target.closest('[data-act]')||{}).dataset;
+    if(e.target.closest('a')) return;
+    if(!act) return;
+    if(act.act==='sel') toggleSel(id);
+    if(act.act==='scan') openScan('assign', id);
+    if(act.act==='save') saveTrack(id, card.querySelector('[data-trk]').value);
+  });
+  $('list').addEventListener('input',e=>{
+    if(!e.target.matches('[data-trk]')) return;
+    e.target.closest('.trk').querySelector('.sv').classList.toggle('hide', normT(e.target.value)===normT(e.target.dataset.orig));
+  });
+  $('list').addEventListener('keydown',e=>{
+    if(e.key==='Enter' && e.target.matches('[data-trk]')){ const c=e.target.closest('.o'); saveTrack(c.dataset.id, e.target.value); }
+  });
+
+  function saveTrack(id, val){
+    const card=$('o_'+id); const btn=card&&card.querySelector('.sv'); if(btn){ btn.disabled=true; btn.textContent='...'; }
+    run('setTracking',[id,val], r=>{
+      const o=orders.find(x=>x.id===id); if(o) o.tracking=r.tracking;
+      if(card){ const inp=card.querySelector('[data-trk]'); inp.value=r.tracking; inp.dataset.orig=r.tracking; btn.disabled=false; btn.textContent='บันทึก'; btn.classList.add('hide'); }
+      toast(r.tracking?'ผูกเลขพัสดุ '+r.tracking+' แล้ว':'ลบเลขพัสดุแล้ว','ok');
+    }, ()=>{ if(btn){ btn.disabled=false; btn.textContent='บันทึก'; } });
+  }
+
+  function saveShipped(){
+    if(!sel.size) return;
+    const ids=[...sel]; const noTrk=ids.filter(id=>{ const o=orders.find(x=>x.id===id); return o && !o.tracking; }).length;
+    const btn=$('shipBtn'); btn.disabled=true; btn.textContent='กำลังบันทึก...';
+    run('markShipped',[ids, D.shipDate], r=>{
+      btn.disabled=false; btn.textContent='บันทึกจัดส่ง';
+      toast('จัดส่งแล้ว '+r.count+' รายการ · '+thDate(D.shipDate)+(noTrk?' (ยังไม่มีเลขพัสดุ '+noTrk+')':''),'ok');
+      sel.clear(); load();
+    }, ()=>{ btn.disabled=false; btn.textContent='บันทึกจัดส่ง'; });
+  }
+  function resetSel(){
+    if(!sel.size) return;
+    run('resetStatus',[[...sel]], r=>{ toast('ย้อนเป็น "รอจัดส่ง" '+r.count+' รายการ','ok'); sel.clear(); load(); });
+  }
+
+  // ---------- สแกนบาร์โค้ด ----------
+  let scanMode='', scanFor='', qr=null, busy=false;
+  function formats(){
+    const F=window.Html5QrcodeSupportedFormats; if(!F) return undefined;
+    return [F.CODE_128,F.CODE_39,F.CODE_93,F.EAN_13,F.EAN_8,F.UPC_A,F.ITF,F.CODABAR,F.QR_CODE,F.DATA_MATRIX].filter(x=>x!==undefined);
+  }
+  function openScan(mode, id){
+    scanMode=mode; scanFor=id||''; busy=false;
+    $('scanTitle').textContent = mode==='assign' ? 'สแกนเลขพัสดุให้ออเดอร์นี้' : mode==='ret' ? 'สแกนของตีกลับ' : 'สแกนเพื่อหาออเดอร์';
+    $('manual').value=''; $('scanMsg').textContent='กำลังเปิดกล้อง...';
+    $('scanOv').classList.remove('hide');
+    if(!window.Html5Qrcode){ $('scanMsg').textContent='โหลดตัวสแกนไม่สำเร็จ ใช้การพิมพ์เลขแทนได้'; return; }
+    // หน้าเว็บของ Apps Script ไม่อนุญาตกล้องแบบสด → เปิดกล้องถ่ายรูปของมือถือแทน
+    const fp=document.featurePolicy||document.permissionsPolicy;
+    if(fp && fp.allowsFeature && !fp.allowsFeature('camera')){
+      $('reader').classList.add('nocam');
+      $('scanMsg').textContent='แตะ "ถ่ายรูปบาร์โค้ด" ถ่ายให้บาร์โค้ดอยู่กลางภาพและชัด ระบบจะอ่านเลขให้เอง'+(mode==='ret'?' (ถ่ายต่อได้หลายชิ้น)':'');
+      try{ $('photoIn').click(); }catch(e){}
+      return;
+    }
+    $('reader').classList.remove('nocam');
+    try{
+      qr = qr || new Html5Qrcode('reader',{ formatsToSupport:formats(), experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false });
+      qr.start({facingMode:'environment'}, { fps:12, qrbox:(w,h)=>({ width:Math.floor(w*0.9), height:Math.floor(Math.min(h,w)*0.45) }) }, onCode, ()=>{})
+        .then(()=>{ $('scanMsg').textContent= mode==='ret' ? 'เล็งที่บาร์โค้ด สแกนต่อได้หลายชิ้น กด ✕ เมื่อเสร็จ' : 'เล็งกล้องไปที่บาร์โค้ดบนกล่องพัสดุ'; })
+        .catch(err=>{ $('scanMsg').textContent='เปิดกล้องสดไม่ได้ ('+(err&&err.name||err)+') ใช้ "ถ่ายรูปบาร์โค้ด" หรือพิมพ์เลขแทนได้'; });
+    }catch(err){ $('scanMsg').textContent='เปิดกล้องไม่ได้ ใช้ "ถ่ายรูปบาร์โค้ด" หรือพิมพ์เลขแทนได้'; }
+  }
+  function stopCam(){ if(qr){ try{ if(qr.isScanning) return qr.stop().catch(()=>{}); }catch(e){} } return Promise.resolve(); }
+  function closeScan(){ stopCam(); $('scanOv').classList.add('hide'); }
+  function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=1200; o.connect(a.destination); o.start(); o.stop(a.currentTime+0.12); }catch(e){} if(navigator.vibrate) navigator.vibrate(80); }
+  function onCode(text){
+    if(busy) return; busy=true; beep();
+    const code=normT(text);
+    if(scanMode==='ret'){ addReturnByTracking(code, ()=>{ setTimeout(()=>busy=false,1200); }); $('scanMsg').textContent='อ่านได้ '+code+' · ถ่ายชิ้นต่อไปได้เลย หรือกด ✕ เมื่อเสร็จ'; return; }
+    closeScan(); handleCode(code);
+  }
+  function useManual(){ const v=normT($('manual').value); if(!v) return; if(scanMode==='ret'){ $('manual').value=''; addReturnByTracking(v); return; } closeScan(); handleCode(v); }
+  $('manual').addEventListener('keydown',e=>{ if(e.key==='Enter') useManual(); });
+  $('photoIn').addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    $('scanMsg').textContent='กำลังอ่านบาร์โค้ดจากรูป...';
+    stopCam().then(()=>{
+      const tmp = qr || new Html5Qrcode('reader',{ formatsToSupport:formats(), verbose:false });
+      qr = tmp;
+      return tmp.scanFile(f, false);
+    }).then(t=>{ e.target.value=''; onCode(t); })
+      .catch(()=>{ e.target.value=''; $('scanMsg').textContent='อ่านบาร์โค้ดจากรูปไม่ได้ ลองถ่ายใหม่ให้ชัดและใกล้ขึ้น หรือพิมพ์เลขแทน'; });
+  });
+
+  function handleCode(code){
+    if(!code) return;
+    if(scanMode==='assign'){
+      const card=$('o_'+scanFor); if(card){ card.querySelector('[data-trk]').value=code; }
+      return saveTrack(scanFor, code);
+    }
+    // โหมดหา: หาออเดอร์จากเลขพัสดุ แล้วเลือกไว้
+    toast('กำลังหา '+code+' ...');
+    run('findByTracking',[code], o=>{
+      if(!o){ toast('ยังไม่มีออเดอร์ที่ผูกกับ '+code+' · แตะไอคอนสแกนบนการ์ดออเดอร์เพื่อผูกเลข','bad'); $('q').value=''; return; }
+      const show=()=>{ sel.add(o.id); render(); const el=$('o_'+o.id); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.classList.add('flash'); } toast('เจอ: '+o.name+' · เลือกไว้แล้ว','ok'); };
+      if(orders.some(x=>x.id===o.id)) show();
+      else { $('q').value=code; F.status=''; D.oFrom=D.oTo=D.sFrom=D.sTo=''; buildStatusChips(); paintDates(); load(show); }
+    });
+  }
+
+  // ---------- ของตีกลับ ----------
+  const rItems=new Map();
+  function paintReturns(){
+    $('rCount').textContent=rItems.size;
+    $('rSave').textContent='บันทึกตีกลับ'+(rItems.size?' '+rItems.size+' รายการ':'');
+    if(!rItems.size){ $('rList').innerHTML='<div class="empty" style="padding:12px 0">ยังไม่มีรายการ</div>'; return; }
+    $('rList').innerHTML=[...rItems.values()].map(o=>'<div class="rl"><div><b>'+esc(o.name)+'</b> · '+esc(o.phone)+
+      '<small>'+(o.tracking?'📦 '+esc(o.tracking)+' · ':'')+esc(o.items)+'</small><small>สถานะตอนนี้: '+esc(o.status)+'</small></div><button data-rm="'+esc(o.id)+'">✕</button></div>').join('');
+  }
+  $('rList').addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(b){ rItems.delete(b.dataset.rm); paintReturns(); } });
+  function addReturn(o){
+    if(rItems.has(o.id)) return toast(o.name+' อยู่ในรายการแล้ว');
+    rItems.set(o.id,o); paintReturns(); toast('เพิ่ม '+o.name+' แล้ว','ok');
+  }
+  function addReturnByTracking(code, done){
+    run('findByTracking',[code], o=>{ if(o) addReturn(o); else toast('ไม่พบออเดอร์ที่มีเลขพัสดุ '+code,'bad'); if(done) done(); }, ()=>{ if(done) done(); });
+  }
+  let rT=0, rSeq=0, rRes=[];
+  $('rq').addEventListener('input',()=>{
+    clearTimeout(rT); const q=$('rq').value.trim();
+    if(q.length<2){ $('rsugg').classList.add('hide'); return; }
+    rT=setTimeout(()=>{ const my=++rSeq;
+      api('searchOrders', q).then(list=>{ if(my!==rSeq) return; rRes=list;
+        $('rsugg').innerHTML= list.length ? list.slice(0,20).map((o,i)=>'<div data-i="'+i+'"><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<small>'+(o.tracking?'📦 '+esc(o.tracking)+' · ':'')+esc(o.status)+' · รับ '+thDate(o.date)+'</small></div>').join('') : '<div>ไม่พบ</div>';
+        $('rsugg').classList.remove('hide');
+      }).catch(()=>{});
+    },300);
+  });
+  $('rsugg').addEventListener('click',e=>{ const d=e.target.closest('[data-i]'); if(!d) return; addReturn(rRes[+d.dataset.i]); $('rq').value=''; $('rsugg').classList.add('hide'); });
+
+  function saveReturns(){
+    if(!rItems.size) return toast('ยังไม่มีรายการตีกลับ','bad');
+    const btn=$('rSave'); btn.disabled=true; btn.textContent='กำลังบันทึก...';
+    run('markReturned',[[...rItems.keys()], D.rDate, $('rNote').value], r=>{
+      btn.disabled=false; toast('บันทึกตีกลับ '+r.count+' รายการแล้ว','ok');
+      rItems.clear(); $('rNote').value=''; paintReturns(); loadRecentReturns();
+    }, ()=>{ btn.disabled=false; paintReturns(); });
+  }
+  function loadRecentReturns(){
+    $('rRecent').innerHTML='<div class="empty">กำลังโหลด...</div>';
+    api('listLogistics', {status:'ตีกลับ'}).then(list=>{
+      list.sort((a,b)=>(b.returnDate||'').localeCompare(a.returnDate||''));
+      $('rRecent').innerHTML = list.length ? '<div class="card">'+list.slice(0,30).map(o=>'<div class="rl"><div><b>'+esc(o.name)+'</b> · '+esc(o.phone)+
+        '<small>ตีกลับ '+thDate(o.returnDate)+(o.tracking?' · 📦 '+esc(o.tracking):'')+' · แอดมิน '+esc(o.admin)+'</small>'+(o.returnNote?'<small>'+esc(o.returnNote)+'</small>':'')+'</div></div>').join('')+'</div>'
+        : '<div class="empty">ยังไม่มีของตีกลับ</div>';
+    }).catch(()=>{ $('rRecent').innerHTML='<div class="empty">โหลดไม่สำเร็จ</div>'; });
+  }
+
+  // ---------- แท็บ ----------
+  function showTab(t){
+    const s=t==='ship';
+    $('shipView').classList.toggle('hide',!s); $('retView').classList.toggle('hide',s);
+    $('tabShip').classList.toggle('on',s); $('tabRet').classList.toggle('on',!s);
+    paintBar(); if(!s) loadRecentReturns();
+  }
+
+  // ---------- เริ่มต้น ----------
+  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') load(); });
+  buildStatusChips(); paintDates();
+  if(localStorage.getItem('hd_pin')) load(); else showGate();
+  $('pinBtn').onclick=submitPin;
+  $('pin').addEventListener('keydown',e=>{ if(e.key==='Enter') submitPin(); });
+</script>
+</body>
+</html>
