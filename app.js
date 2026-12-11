@@ -11,6 +11,39 @@ const PIN_KEY = 'hd_me_pin';
 if (!localStorage.getItem(PIN_KEY) && localStorage.getItem('hd_comm_pin')) localStorage.setItem(PIN_KEY, localStorage.getItem('hd_comm_pin'));
 localStorage.removeItem('hd_comm_pin');
 let ME = null;
+// ---------- แคชในเครื่อง (ให้เปิดเว็บ/ค้นหาได้ทันที) ----------
+const CKEY = 'hd_cfg', OKEY = 'hd_orders';
+function clearLocal(){ localStorage.removeItem(CKEY); localStorage.removeItem(OKEY); ORDERS = null; }
+let ORDERS = null;
+try { const c = JSON.parse(localStorage.getItem(OKEY) || 'null'); if (Array.isArray(c)) ORDERS = c; } catch(e) {}
+function saveOrdersLocal(){ try { localStorage.setItem(OKEY, JSON.stringify(ORDERS)); } catch(e) {} }
+let ordersLoading = null;
+function refreshOrders(){
+  if (ordersLoading) return ordersLoading;
+  ordersLoading = api('allOrders')
+    .then(list => { ORDERS = list; saveOrdersLocal(); onOrdersUpdated(); return list; })
+    .catch(() => null)
+    .finally(() => { ordersLoading = null; });
+  return ordersLoading;
+}
+function localSearch(q){
+  q = q.trim().toLowerCase();
+  const qd = q.replace(/\D/g,''), qt = q.toUpperCase().replace(/[^0-9A-Z\-]/g,'');
+  return ORDERS.filter(o => String(o.name).toLowerCase().indexOf(q) >= 0
+    || (qd.length >= 3 && String(o.phone).replace(/\D/g,'').indexOf(qd) >= 0)
+    || (qt.length >= 4 && o.tracking && String(o.tracking).toUpperCase().indexOf(qt) >= 0)).slice(0, 50);
+}
+function findOrders(q){ return ORDERS ? Promise.resolve(localSearch(q)) : api('searchOrders', q); }
+function onOrdersUpdated(){
+  // ถ้ากำลังดูผลค้นหาอยู่ ให้แสดงข้อมูลล่าสุดเอง
+  if (!$('searchView').classList.contains('hide') && $('results').dataset.q && $('results').dataset.q === $('q').value.trim()) doSearch(true);
+}
+function upsertLocal(o){
+  if (!ORDERS) return;
+  const i = ORDERS.findIndex(x => x.id === o.id);
+  if (i >= 0) ORDERS[i] = Object.assign({}, ORDERS[i], o); else ORDERS.unshift(o);
+  saveOrdersLocal();
+}
 
 // ---------- API ----------
 async function api(action, ...args){
@@ -35,7 +68,7 @@ function showGate(msg){
 }
 async function submitPin(){
   const p = $('pin').value.trim(); if (!p) return;
-  localStorage.setItem(PIN_KEY, p); $('pin').value = '';
+  clearLocal(); localStorage.setItem(PIN_KEY, p); $('pin').value = '';
   $('pinBtn').disabled = true; $('pinBtn').textContent = 'กำลังตรวจสอบ...';
   try { await boot(); $('gate').classList.add('hide'); $('pinErr').style.display='none'; }
   catch(e){ /* showGate handles message */ }
@@ -195,6 +228,13 @@ async function save(){
   const btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
   try {
     const r = await api('saveOrder', data);
+    const prev = (ORDERS || []).find(x => x.id === r.id) || {};
+    upsertLocal({ id: r.id, date: data.date, dateText: data.date.split('-').reverse().join('/'), admin: data.admin, name: data.name,
+      phone: data.phone, address: data.address, channel: data.channel, qty: Object.assign({}, data.qty),
+      items: CFG.products.filter(p => data.qty[p.id] > 0).map(p => p.name + ' x' + data.qty[p.id]).join(', '),
+      discount: data.discount, total: r.total, tracking: prev.tracking || '', status: prev.status || 'รอจัดส่ง',
+      shipDate: prev.shipDate || '', returnDate: prev.returnDate || '', returnNote: prev.returnNote || '' });
+    refreshOrders();
     toast((r.updated ? 'แก้ไขแล้ว ' : 'บันทึกแล้ว ') + r.id + ' · ' + fmt(r.total) + ' บาท', 'ok');
     resetForm(); window.scrollTo({ top:0, behavior:'smooth' });
     if (r.updated && $('q').value.trim()) { showTab('search'); doSearch(); }
@@ -229,13 +269,13 @@ function statusTag(o){
   const cls = o.status === 'จัดส่งแล้ว' ? 'st-ship' : o.status === 'ตีกลับ' ? 'st-ret' : o.status === 'ยกเลิก' ? 'st-cx' : 'st-wait';
   return '<span class="tag '+cls+'">'+esc(o.status)+'</span>'+(o.tracking ? '<span class="tag trk">📦 '+esc(o.tracking.split(',').join(' · '))+(o.tracking.indexOf(',')>0 ? ' ('+o.tracking.split(',').length+' กล่อง)' : '')+'</span>' : '');
 }
-async function doSearch(){
+async function doSearch(silent){
   const q = $('q').value.trim();
-  if (!q) return toast('พิมพ์ชื่อหรือเบอร์โทรก่อนค้นหา','bad');
-  closeSugg();
-  $('results').innerHTML = '<div class="empty">กำลังค้นหา...</div>';
+  if (!q) { if (silent !== true) toast('พิมพ์ชื่อหรือเบอร์โทรก่อนค้นหา','bad'); return; }
+  if (silent !== true) { closeSugg(); if (!ORDERS) $('results').innerHTML = '<div class="empty">กำลังค้นหา...</div>'; }
+  $('results').dataset.q = q;
   try {
-    const list = await api('searchOrders', q); lastResults = list;
+    const list = await findOrders(q); lastResults = list;
     if (!list.length) { $('results').innerHTML = '<div class="empty">ไม่พบออเดอร์ที่ตรงกับ "'+esc(q)+'"</div>'; return; }
     $('results').innerHTML = '<div class="hint">พบ '+list.length+' รายการ (ล่าสุดอยู่บน) · แตะเพื่อแก้ไข</div>' + list.map((o,i) =>
       '<div class="res'+(o.status==='ยกเลิก'?' cx':'')+'" data-i="'+i+'">'+
@@ -256,9 +296,9 @@ async function suggest(){
   const q = $('q').value.trim(), box = $('sugg'), qd = q.replace(/\D/g,'');
   if (!q || (/^[\d\s-]+$/.test(q) && qd.length < 3)) { closeSugg(); return; }
   const my = ++sugSeq;
-  box.innerHTML = '<div class="sugg-e">กำลังค้นหา...</div>'; box.classList.remove('hide');
+  if (!ORDERS) box.innerHTML = '<div class="sugg-e">กำลังค้นหา...</div>'; box.classList.remove('hide');
   try {
-    const list = await api('searchOrders', q);
+    const list = await findOrders(q);
     if (my !== sugSeq) return;
     lastResults = list;
     if (!list.length) { box.innerHTML = '<div class="sugg-e">ไม่พบรายการที่ใกล้เคียง</div>'; return; }
@@ -267,7 +307,7 @@ async function suggest(){
       '<small>'+esc(o.dateText)+' · '+esc(o.items)+' · '+fmt(o.total)+' ฿</small></div>').join('');
   } catch(e) { if (my === sugSeq) box.classList.add('hide'); }
 }
-$('q').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(suggest, 300); });
+$('q').addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(suggest, ORDERS ? 80 : 300); });
 $('q').addEventListener('click', e => e.stopPropagation());
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 $('sugg').addEventListener('click', e => { e.stopPropagation(); const it = e.target.closest('.sugg-i'); if (it) { closeSugg(); loadForEdit(+it.dataset.i); } });
@@ -332,7 +372,7 @@ $('cxYes').onclick = async () => {
   const b = $('cxYes'), id = state.editId; b.disabled = true; b.textContent = 'กำลังยกเลิก...';
   try {
     await api('cancelOrder', id, ME ? ME.who : '', $('cxReason').value.trim());
-    state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim();
+    state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim(); upsertLocal({ id: id, status: 'ยกเลิก', returnNote: state.editOrder.returnNote }); refreshOrders();
     $('cxModal').classList.add('hide'); renderOrdX(); loadOrdHist(id);
     toast('ยกเลิกออเดอร์ ' + id + ' แล้ว', 'ok');
   } catch(e) { toast(e.message, 'bad'); }
@@ -342,7 +382,7 @@ $('rsBtn').onclick = async () => {
   const b = $('rsBtn'), id = state.editId; b.disabled = true;
   try {
     await api('restoreOrder', id, ME ? ME.who : '');
-    state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = '';
+    state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = ''; upsertLocal({ id: id, status: 'รอจัดส่ง', returnNote: '' }); refreshOrders();
     renderOrdX(); loadOrdHist(id); toast('กู้คืนออเดอร์ ' + id + ' แล้ว', 'ok');
   } catch(e) { toast(e.message, 'bad'); }
   finally { b.disabled = false; }
@@ -408,18 +448,16 @@ $('commPinBtn').onclick = () => { const p = $('commPin').value.trim(); if (!p) r
 $('commPin').addEventListener('keydown', e => { if (e.key === 'Enter') $('commPinBtn').click(); });
 $('cmPrev').onclick = () => { cmM--; if (cmM < 0) { cmM = 11; cmY--; } commLoad(); };
 $('cmNext').onclick = () => { cmM++; if (cmM > 11) { cmM = 0; cmY++; } commLoad(); };
-$('logout').onclick = () => { localStorage.removeItem(PIN_KEY); localStorage.removeItem('hd_admin'); location.reload(); };
+$('logout').onclick = () => { clearLocal(); localStorage.removeItem(PIN_KEY); localStorage.removeItem('hd_admin'); location.reload(); };
 
 // ---------- Boot ----------
-async function boot(){
-  if (!localStorage.getItem(PIN_KEY)) { showGate(); throw new Error('PIN'); }
-  CFG = await api('config');
-  ME = CFG.me;
-  if (!ME || ME.role === 'team') {
-    localStorage.removeItem(PIN_KEY); ME = null;
+function applyCfg(c){
+  if (!c || !c.me || c.me.role === 'team') {
+    clearLocal(); localStorage.removeItem(PIN_KEY); ME = null;
     showGate('PIN นี้เป็น PIN ทีมโลจิสติกส์ กรุณาใส่ PIN ส่วนตัวของคุณ');
     throw new Error('PIN');
   }
+  CFG = c; ME = c.me;
   $('logout').classList.remove('hide');
   const own = ME.role === 'admin';
   $('admins').classList.toggle('me-lock', own);
@@ -430,12 +468,36 @@ async function boot(){
   if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
   hello();
 }
+const formPristine = () => !state.editId && !state.channel && !$('name').value && !$('phone').value && !Object.values(state.qty).some(q => q > 0);
+async function boot(){
+  if (!localStorage.getItem(PIN_KEY)) { showGate(); throw new Error('PIN'); }
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch(e) {}
+  if (cached && cached.me && cached.me.role !== 'team') {
+    applyCfg(cached);                       // แสดงทันทีจากข้อมูลที่จำไว้
+    refreshOrders();
+    api('config').then(c => {               // แล้วอัปเดตเบื้องหลัง
+      const changed = JSON.stringify(c) !== JSON.stringify(cached);
+      localStorage.setItem(CKEY, JSON.stringify(c));
+      if (changed && (formPristine() || !c.me || c.me.role === 'team')) applyCfg(c);
+    }).catch(() => {});
+    return;
+  }
+  const c = await api('config');
+  applyCfg(c);
+  localStorage.setItem(CKEY, JSON.stringify(c));
+  refreshOrders();
+}
+
+// รีเฟรชข้อมูลเองเมื่อกลับมาที่หน้าเว็บ และทุก 1 นาทีระหว่างเปิดอยู่
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) refreshOrders(); });
+setInterval(() => { if (!document.hidden && ME) refreshOrders(); }, 60000);
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $('dateBtn').addEventListener('click', openCal);
 $('cancelEdit').onclick = () => { resetForm(); toast('ปิดการแก้ไขแล้ว'); };
 $('saveBtn').onclick = save;
-$('searchBtn').onclick = doSearch;
+$('searchBtn').onclick = () => doSearch();
 $('phone').addEventListener('input', () => { $('phoneErr').style.display = 'none'; });
 $('pinBtn').onclick = submitPin;
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
