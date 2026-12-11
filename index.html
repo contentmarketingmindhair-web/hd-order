@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211c">
+<link rel="stylesheet" href="style.css?v=20261211d">
 </head>
 <body>
 
@@ -24,9 +24,16 @@
     <div class="logo big">HD</div>
     <h2>HD Expert</h2>
     <p>ใส่ PIN ส่วนตัวของคุณเพื่อเข้าใช้งาน<br><small>(PIN เดียวกับที่ใช้ดูค่าคอม)</small></p>
+    <div id="gateForm">
     <input class="field" type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="PIN ส่วนตัว">
     <button class="btn wide" id="pinBtn">เข้าใช้งาน</button>
     <div class="err" id="pinErr"></div>
+    </div>
+    <div id="gateLoad" class="hide">
+      <div class="gl-bar"><i id="gateBar"></i></div>
+      <ul class="gl-list"><li data-k="orders">ออเดอร์ทั้งหมด</li><li data-k="hist">ประวัติการแก้ไข</li><li data-k="comm">ค่าคอม เดือนนี้และเดือนก่อน</li></ul>
+      <small class="gl-sub">กำลังเตรียมข้อมูล ครั้งต่อไปจะเปิดได้ทันที</small>
+    </div>
   </div>
 </div>
 
@@ -191,7 +198,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261211c"></script>
-<script src="app.js?v=20261211c"></script>
+<script src="config.js?v=20261211d"></script>
+<script src="app.js?v=20261211d"></script>
 </body>
 </html>

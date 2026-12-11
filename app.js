@@ -13,7 +13,7 @@ localStorage.removeItem('hd_comm_pin');
 let ME = null;
 // ---------- แคชในเครื่อง (ให้เปิดเว็บ/ค้นหาได้ทันที) ----------
 const CKEY = 'hd_cfg', OKEY = 'hd_orders';
-function clearLocal(){ localStorage.removeItem(CKEY); localStorage.removeItem(OKEY); localStorage.removeItem('hd_comm_cache'); ORDERS = null; }
+function clearLocal(){ localStorage.removeItem(CKEY); localStorage.removeItem(OKEY); localStorage.removeItem('hd_comm_cache'); localStorage.removeItem('hd_hist'); ORDERS = null; HIST = null; COMM = {}; }
 let ORDERS = null;
 try { const c = JSON.parse(localStorage.getItem(OKEY) || 'null'); if (Array.isArray(c)) ORDERS = c; } catch(e) {}
 function saveOrdersLocal(){ try { localStorage.setItem(OKEY, JSON.stringify(ORDERS)); } catch(e) {} }
@@ -234,7 +234,7 @@ async function save(){
       items: CFG.products.filter(p => data.qty[p.id] > 0).map(p => p.name + ' x' + data.qty[p.id]).join(', '),
       discount: data.discount, total: r.total, tracking: prev.tracking || '', status: prev.status || 'รอจัดส่ง',
       shipDate: prev.shipDate || '', returnDate: prev.returnDate || '', returnNote: prev.returnNote || '' });
-    refreshOrders();
+    refreshOrders(); fetchHistory().catch(() => {});
     toast((r.updated ? 'แก้ไขแล้ว ' : 'บันทึกแล้ว ') + r.id + ' · ' + fmt(r.total) + ' บาท', 'ok');
     resetForm(); window.scrollTo({ top:0, behavior:'smooth' });
     if (r.updated && $('q').value.trim()) { showTab('search'); doSearch(); }
@@ -354,14 +354,25 @@ async function loadOrdHist(id){
     $('ordHist').innerHTML = list.length ? list.map(h => histRow(h, false)).join('') : '<div class="hint">ออเดอร์นี้ยังไม่เคยถูกแก้ไขหรือยกเลิก</div>';
   } catch(e) {}
 }
-async function loadHistory(){
-  $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
-  try {
-    const list = await api('listHistory', 50);
-    $('histList').innerHTML = list.length ? list.map(h => histRow(h, true)).join('') : '<div class="empty">ยังไม่มีการแก้ไขหรือยกเลิกออเดอร์</div>';
-  } catch(e) { $('histList').innerHTML = '<div class="empty">โหลดประวัติไม่สำเร็จ: '+esc(e.message)+'</div>'; }
+let HIST = null;
+try { HIST = JSON.parse(localStorage.getItem('hd_hist') || 'null'); } catch(e) {}
+function renderHistory(){
+  if (!HIST) return;
+  $('histList').innerHTML = HIST.length ? HIST.map(h => histRow(h, true)).join('') : '<div class="empty">ยังไม่มีการแก้ไขหรือยกเลิกออเดอร์</div>';
 }
-$('histRef').onclick = loadHistory;
+function fetchHistory(){
+  return api('listHistory', 50).then(list => {
+    HIST = list; try { localStorage.setItem('hd_hist', JSON.stringify(list)); } catch(e) {}
+    if (!$('searchView').classList.contains('hide')) renderHistory();
+    return list;
+  });
+}
+async function loadHistory(){
+  if (HIST) renderHistory(); else $('histList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+  try { await fetchHistory(); renderHistory(); }
+  catch(e) { if (!HIST) $('histList').innerHTML = '<div class="empty">โหลดประวัติไม่สำเร็จ: '+esc(e.message)+'</div>'; }
+}
+$('histRef').onclick = () => loadHistory();
 $('cxQuick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('cxReason').value = b.textContent; $('cxErr').style.display = 'none'; } });
 $('cxReason').addEventListener('input', () => { $('cxErr').style.display = 'none'; });
 $('cxBtn').onclick = () => { $('cxId').textContent = state.editId; $('cxReason').value = ''; $('cxErr').style.display = 'none'; $('cxModal').classList.remove('hide'); setTimeout(() => $('cxReason').focus(), 50); };
@@ -372,7 +383,7 @@ $('cxYes').onclick = async () => {
   const b = $('cxYes'), id = state.editId; b.disabled = true; b.textContent = 'กำลังยกเลิก...';
   try {
     await api('cancelOrder', id, ME ? ME.who : '', $('cxReason').value.trim());
-    state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim(); upsertLocal({ id: id, status: 'ยกเลิก', returnNote: state.editOrder.returnNote }); refreshOrders();
+    state.editOrder.status = 'ยกเลิก'; state.editOrder.returnNote = $('cxReason').value.trim(); upsertLocal({ id: id, status: 'ยกเลิก', returnNote: state.editOrder.returnNote }); refreshOrders(); fetchHistory().catch(() => {});
     $('cxModal').classList.add('hide'); renderOrdX(); loadOrdHist(id);
     toast('ยกเลิกออเดอร์ ' + id + ' แล้ว', 'ok');
   } catch(e) { toast(e.message, 'bad'); }
@@ -382,7 +393,7 @@ $('rsBtn').onclick = async () => {
   const b = $('rsBtn'), id = state.editId; b.disabled = true;
   try {
     await api('restoreOrder', id, ME ? ME.who : '');
-    state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = ''; upsertLocal({ id: id, status: 'รอจัดส่ง', returnNote: '' }); refreshOrders();
+    state.editOrder.status = 'รอจัดส่ง'; state.editOrder.returnNote = ''; upsertLocal({ id: id, status: 'รอจัดส่ง', returnNote: '' }); refreshOrders(); fetchHistory().catch(() => {});
     renderOrdX(); loadOrdHist(id); toast('กู้คืนออเดอร์ ' + id + ' แล้ว', 'ok');
   } catch(e) { toast(e.message, 'bad'); }
   finally { b.disabled = false; }
@@ -487,6 +498,28 @@ function applyCfg(c){
   if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
   hello();
 }
+// ---------- โหลดข้อมูลทั้งหมดเตรียมไว้ (ออเดอร์ / ประวัติ / ค่าคอมเดือนนี้+เดือนก่อน) ----------
+function preloadAll(onStep){
+  const now = new Date(), pv = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const cur = commMonth(now.getFullYear(), now.getMonth()), prev = commMonth(pv.getFullYear(), pv.getMonth());
+  const step = (k, p) => p.then(v => { if (v === null) throw 0; onStep && onStep(k, 'ok'); }).catch(() => { onStep && onStep(k, 'bad'); });
+  return Promise.all([
+    step('orders', refreshOrders()),
+    step('hist', fetchHistory()),
+    step('comm', Promise.all([commFetch(cur), commFetch(prev)]))
+  ]);
+}
+async function loadingGate(){
+  $('gate').classList.remove('hide'); $('gate').classList.add('loading'); $('gateForm').classList.add('hide'); $('gateLoad').classList.remove('hide');
+  const items = [...document.querySelectorAll('#gateLoad li')]; items.forEach(li => li.className = '');
+  let done = 0; $('gateBar').style.width = '8%';
+  await preloadAll((k, st) => {
+    const li = document.querySelector('#gateLoad li[data-k="' + k + '"]'); if (li) li.className = st;
+    done++; $('gateBar').style.width = Math.round(8 + 92 * done / items.length) + '%';
+  });
+  await new Promise(r => setTimeout(r, 350));
+  $('gate').classList.add('hide'); $('gate').classList.remove('loading'); $('gateForm').classList.remove('hide'); $('gateLoad').classList.add('hide');
+}
 const formPristine = () => !state.editId && !state.channel && !$('name').value && !$('phone').value && !Object.values(state.qty).some(q => q > 0);
 async function boot(){
   if (!localStorage.getItem(PIN_KEY)) { showGate(); throw new Error('PIN'); }
@@ -494,7 +527,7 @@ async function boot(){
   try { cached = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch(e) {}
   if (cached && cached.me && cached.me.role !== 'team') {
     applyCfg(cached);                       // แสดงทันทีจากข้อมูลที่จำไว้
-    refreshOrders();
+    preloadAll();                           // อัปเดตทุกส่วนเบื้องหลัง
     api('config').then(c => {               // แล้วอัปเดตเบื้องหลัง
       const changed = JSON.stringify(c) !== JSON.stringify(cached);
       localStorage.setItem(CKEY, JSON.stringify(c));
@@ -505,11 +538,11 @@ async function boot(){
   const c = await api('config');
   applyCfg(c);
   localStorage.setItem(CKEY, JSON.stringify(c));
-  refreshOrders();
+  await loadingGate();                      // เข้าระบบครั้งแรก: รอโหลดข้อมูลให้ครบก่อน
 }
 
 // รีเฟรชข้อมูลเองเมื่อกลับมาที่หน้าเว็บ และทุก 1 นาทีระหว่างเปิดอยู่
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) refreshOrders(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) { refreshOrders(); fetchHistory().catch(() => {}); } });
 setInterval(() => { if (!document.hidden && ME) refreshOrders(); }, 60000);
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));

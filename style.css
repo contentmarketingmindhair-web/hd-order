@@ -261,3 +261,17 @@ mark{background:var(--ym);color:inherit;border-radius:3px;padding:0 1px}
 .discin em{font-style:normal;font-size:14px}
 .sumrow.net{background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;font-weight:600}
 .sumrow.net b{color:var(--y);font-size:20px;font-weight:700}
+
+/* หน้ารอโหลดหลังใส่ PIN */
+.gl-bar{height:8px;border-radius:99px;background:var(--yl);overflow:hidden;margin:6px 0 16px}
+.gl-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--y2),var(--y3));border-radius:99px;transition:width .4s var(--ease,ease)}
+.gl-list{list-style:none;margin:0 0 12px;padding:0;text-align:left;display:grid;gap:8px}
+.gl-list li{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--mute)}
+.gl-list li::before{content:'';width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ym);border-top-color:var(--ink);animation:glspin .8s linear infinite;flex:none}
+.gl-list li.ok{color:var(--ink)}
+.gl-list li.ok::before{content:'✓';animation:none;border:0;background:var(--y);color:var(--ink);font-size:12px;font-weight:700;display:grid;place-items:center}
+.gl-list li.bad::before{content:'!';animation:none;border:0;background:#fde2e2;color:var(--danger);font-size:12px;font-weight:700;display:grid;place-items:center}
+.gl-sub{color:var(--mute)}
+@keyframes glspin{to{transform:rotate(360deg)}}
+.gate.loading .gate-card p{display:none}
+.gate.loading .gate-card h2::after{content:'กำลังโหลดข้อมูล...';display:block;font-size:14px;font-weight:400;color:var(--mute);margin:4px 0 14px}
