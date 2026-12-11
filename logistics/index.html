@@ -4,7 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>โลจิสติกส์ HD Expert</title>
 <link rel="icon" href="../icon.svg">
-<script src="config.js"></script>
+<script src="config.js?v=20261211e"></script>
+<script src="../ptr.js?v=20261211e"></script>
 <meta charset="utf-8">
 <meta name="theme-color" content="#FFC400">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -603,7 +604,7 @@
   }
   function loadRecentReturns(){
     $('rRecent').innerHTML='<div class="empty">กำลังโหลด...</div>';
-    api('listLogistics', {status:'ตีกลับ'}).then(list=>{
+    return api('listLogistics', {status:'ตีกลับ'}).then(list=>{
       list.sort((a,b)=>(b.returnDate||'').localeCompare(a.returnDate||''));
       $('rRecent').innerHTML = list.length ? '<div class="card">'+list.slice(0,30).map(o=>'<div class="rl"><div><b>'+esc(o.name)+'</b> · '+esc(o.phone)+
         '<small>ตีกลับ '+thDate(o.returnDate)+(o.tracking?' · 📦 '+esc(o.tracking.replace(/,/g,', ')):'')+' · แอดมิน '+esc(o.admin)+'</small>'+(o.returnNote?'<small>'+esc(o.returnNote)+'</small>':'')+'</div></div>').join('')+'</div>'
@@ -646,6 +647,19 @@
   document.addEventListener('click',()=>$('qsugg').classList.add('hide'));
   buildStatusChips(); paintDates();
   if(localStorage.getItem('hd_pin')) load(); else showGate();
+  // ---------- ดึงหน้าลงเพื่อรีเฟรช + รีเฟรชเองเมื่อกลับมาเปิดแอป ----------
+  function refreshNow(){
+    if(!$('retView').classList.contains('hide')) return loadRecentReturns();
+    return new Promise(res=>{ load(res); setTimeout(res,20000); });
+  }
+  const ptrBusy = () => !$('gate').classList.contains('hide') || !$('scanOv').classList.contains('hide')
+    || [...document.querySelectorAll('[data-trk]')].some(i=>i.value.trim());
+  if(window.initPullToRefresh) initPullToRefresh(refreshNow, { blocked: ptrBusy });
+  let hiddenAt=0;
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ hiddenAt=Date.now(); return; }
+    if(hiddenAt && Date.now()-hiddenAt>30000 && localStorage.getItem('hd_pin') && !ptrBusy()) refreshNow();
+  });
   $('pinBtn').onclick=submitPin;
   $('pin').addEventListener('keydown',e=>{ if(e.key==='Enter') submitPin(); });
 </script>
