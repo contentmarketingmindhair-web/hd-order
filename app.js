@@ -13,7 +13,7 @@ localStorage.removeItem('hd_comm_pin');
 let ME = null;
 // ---------- แคชในเครื่อง (ให้เปิดเว็บ/ค้นหาได้ทันที) ----------
 const CKEY = 'hd_cfg', OKEY = 'hd_orders';
-function clearLocal(){ localStorage.removeItem(CKEY); localStorage.removeItem(OKEY); ORDERS = null; }
+function clearLocal(){ localStorage.removeItem(CKEY); localStorage.removeItem(OKEY); localStorage.removeItem('hd_comm_cache'); ORDERS = null; }
 let ORDERS = null;
 try { const c = JSON.parse(localStorage.getItem(OKEY) || 'null'); if (Array.isArray(c)) ORDERS = c; } catch(e) {}
 function saveOrdersLocal(){ try { localStorage.setItem(OKEY, JSON.stringify(ORDERS)); } catch(e) {} }
@@ -421,27 +421,46 @@ function commGate(msg){
   $('commErr').textContent = msg || ''; $('commErr').style.display = msg ? 'block' : 'none';
 }
 function commOpen(){ commLoad(); }
-async function commLoad(){
+// จำค่าคอมแต่ละเดือนไว้ในเครื่อง สลับเดือนแล้วขึ้นทันที แล้วค่อยอัปเดตเบื้องหลัง
+let COMM = {};
+try { COMM = JSON.parse(localStorage.getItem('hd_comm_cache') || '{}') || {}; } catch(e) {}
+const commMonth = (y, m) => y + '-' + String(m + 1).padStart(2,'0');
+const commInflight = {};
+function commFetch(month){
+  if (commInflight[month]) return commInflight[month];
   const pin = localStorage.getItem(PIN_KEY) || '';
+  return commInflight[month] = commApi(month, pin).then(r => {
+    COMM[month] = r; try { localStorage.setItem('hd_comm_cache', JSON.stringify(COMM)); } catch(e) {}
+    return r;
+  }).finally(() => { delete commInflight[month]; });
+}
+function commRender(r){
+  $('commGate').classList.add('hide'); $('commBody').classList.remove('hide');
+  const T = r.rows.reduce((t, x) => { ['n','ship','shipN','wait','waitN','ret','retN','com'].forEach(k => t[k] += x[k]); return t; },
+    { n:0, ship:0, shipN:0, wait:0, waitN:0, ret:0, retN:0, com:0 });
+  $('cmWho').textContent = r.owner ? 'ค่าคอมรวมแอดมินทุกคน (' + r.who + ')' : 'ค่าคอมของ ' + r.who;
+  $('cmCom').textContent = fmt2(T.com);
+  $('cmShip').textContent = fmt(T.ship) + ' ฿'; $('cmShipN').textContent = T.shipN + ' ออเดอร์';
+  $('cmWait').textContent = fmt(T.wait) + ' ฿'; $('cmWaitN').textContent = T.waitN + ' ออเดอร์';
+  $('cmRet').textContent = fmt(T.ret) + ' ฿'; $('cmRetN').textContent = T.retN + ' ออเดอร์';
+  $('cmAll').classList.toggle('hide', !r.owner);
+  if (r.owner) $('cmAll').innerHTML = '<table class="cm-tbl"><thead><tr><th>แอดมิน</th><th>จัดส่งแล้ว</th><th>รอจัดส่ง</th><th>ตีกลับ</th><th>ค่าคอม</th></tr></thead><tbody>' +
+    r.rows.slice().sort((a,b) => b.com - a.com).map(x => '<tr><td>' + esc(x.admin) + '</td><td>' + fmt(x.ship) + '</td><td>' + fmt(x.wait) + '</td><td>' + fmt(x.ret) + '</td><td><b>' + fmt2(x.com) + '</b></td></tr>').join('') +
+    '</tbody></table>';
+}
+async function commLoad(){
+  const month = commMonth(cmY, cmM);
   $('cmLabel').textContent = TH_MF[cmM] + ' ' + (cmY + 543);
-  $('cmCom').textContent = '…';
+  if (COMM[month]) commRender(COMM[month]); else $('cmCom').textContent = '…';
   try {
-    const r = await commApi(cmY + '-' + String(cmM + 1).padStart(2,'0'), pin);
-    $('commGate').classList.add('hide'); $('commBody').classList.remove('hide');
-    const T = r.rows.reduce((t, x) => { ['n','ship','shipN','wait','waitN','ret','retN','com'].forEach(k => t[k] += x[k]); return t; },
-      { n:0, ship:0, shipN:0, wait:0, waitN:0, ret:0, retN:0, com:0 });
-    $('cmWho').textContent = r.owner ? 'ค่าคอมรวมแอดมินทุกคน (' + r.who + ')' : 'ค่าคอมของ ' + r.who;
-    $('cmCom').textContent = fmt2(T.com);
-    $('cmShip').textContent = fmt(T.ship) + ' ฿'; $('cmShipN').textContent = T.shipN + ' ออเดอร์';
-    $('cmWait').textContent = fmt(T.wait) + ' ฿'; $('cmWaitN').textContent = T.waitN + ' ออเดอร์';
-    $('cmRet').textContent = fmt(T.ret) + ' ฿'; $('cmRetN').textContent = T.retN + ' ออเดอร์';
-    $('cmAll').classList.toggle('hide', !r.owner);
-    if (r.owner) $('cmAll').innerHTML = '<table class="cm-tbl"><thead><tr><th>แอดมิน</th><th>จัดส่งแล้ว</th><th>รอจัดส่ง</th><th>ตีกลับ</th><th>ค่าคอม</th></tr></thead><tbody>' +
-      r.rows.slice().sort((a,b) => b.com - a.com).map(x => '<tr><td>' + esc(x.admin) + '</td><td>' + fmt(x.ship) + '</td><td>' + fmt(x.wait) + '</td><td>' + fmt(x.ret) + '</td><td><b>' + fmt2(x.com) + '</b></td></tr>').join('') +
-      '</tbody></table>';
+    const r = await commFetch(month);
+    if (month === commMonth(cmY, cmM)) commRender(r);
+    // โหลดเดือนก่อนหน้า/ถัดไปเตรียมไว้
+    [-1, 1].forEach(d => { const dt = new Date(cmY, cmM + d, 1), m = commMonth(dt.getFullYear(), dt.getMonth()); if (!COMM[m] && dt <= new Date()) commFetch(m).catch(() => {}); });
   } catch (e) {
+    if (month !== commMonth(cmY, cmM)) return;
     if (/PIN|ครั้ง/.test(e.message)) commGate(e.message);
-    else toast(e.message, 'bad');
+    else if (!COMM[month]) toast(e.message, 'bad');
   }
 }
 $('commPinBtn').onclick = () => { const p = $('commPin').value.trim(); if (!p) return; $('commPin').value = ''; commApi('2000-01', p).then(() => { localStorage.setItem(PIN_KEY, p); location.reload(); }).catch(e => commGate(e.message)); };
