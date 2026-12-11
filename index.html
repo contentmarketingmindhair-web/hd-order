@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261209h">
+<link rel="stylesheet" href="style.css?v=20261211a">
 </head>
 <body>
 
@@ -103,6 +103,13 @@
     <div class="card">
       <label class="lbl"><span class="n">7</span>สินค้าและจำนวน</label>
       <div id="products"><div class="sk tall"></div><div class="sk tall"></div><div class="sk tall"></div></div>
+      <div class="sumbox">
+        <div class="sumrow"><span>ยอดรวมสินค้า</span><b id="subTotal">0 บาท</b></div>
+        <label class="sumrow disc" for="discount"><span>ส่วนลด</span>
+          <span class="discin"><input class="field" type="text" id="discount" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="0" autocomplete="off"><em>บาท</em></span></label>
+        <div class="err" id="discErr">ส่วนลดต้องไม่เกินยอดรวมสินค้า</div>
+        <div class="sumrow net"><span>ยอดสุทธิ</span><b id="netTotal">0 บาท</b></div>
+      </div>
     </div>
     </div>
     </div>
@@ -184,7 +191,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261209h"></script>
-<script src="app.js?v=20261209h"></script>
+<script src="config.js?v=20261211a"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>

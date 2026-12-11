@@ -153,13 +153,20 @@ function setQty(id, v, typing){
   $('sub_'+id).textContent = n > 0 ? '· รวม '+fmt(n*p.price)+' บาท' : '';
   updateTotal();
 }
+function discVal(){ return Number($('discount').value.replace(/\D/g,'')) || 0; }
 function updateTotal(){
   let t = 0, items = 0, kinds = 0;
   CFG.products.forEach(p => { const q = state.qty[p.id] || 0; t += q*p.price; items += q; if (q) kinds++; });
-  const b = $('total'); if (b.textContent !== fmt(t)) { b.classList.add('bump'); setTimeout(()=>b.classList.remove('bump'), 180); }
-  b.textContent = fmt(t);
-  $('count').textContent = items ? kinds+' รายการ · '+fmt(items)+' ชิ้น' : 'ยังไม่ได้เลือกสินค้า';
+  const d = discVal(), over = d > t && t > 0, net = Math.max(0, t - d);
+  $('subTotal').textContent = fmt(t) + ' บาท';
+  $('netTotal').textContent = fmt(net) + ' บาท';
+  $('discErr').style.display = over ? 'block' : 'none';
+  const b = $('total'); if (b.textContent !== fmt(net)) { b.classList.add('bump'); setTimeout(()=>b.classList.remove('bump'), 180); }
+  b.textContent = fmt(net);
+  $('count').textContent = items ? kinds+' รายการ · '+fmt(items)+' ชิ้น' + (d ? ' · ลด '+fmt(d)+' ฿' : '') : 'ยังไม่ได้เลือกสินค้า';
 }
+$('discount').addEventListener('input', e => { const v = e.target.value.replace(/\D/g,'').replace(/^0+(?=\d)/,''); if (v !== e.target.value) e.target.value = v; updateTotal(); });
+$('discount').addEventListener('keydown', e => { if (e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); });
 
 // ---------- Form ----------
 const cleanPhone = () => $('phone').value.replace(/\D/g,'');
@@ -167,6 +174,7 @@ function resetForm(){
   setDate(todayStr());
   $('name').value = ''; $('phone').value = ''; $('address').value = ''; $('phoneErr').style.display = 'none';
   state.channel = ''; refreshChips('channels','channel');
+  $('discount').value = '';
   CFG.products.forEach(p => setQty(p.id, 0));
   if (ME && ME.role === 'admin') setAdminChips(ME.who);
   state.editId = ''; state.editOrder = null; $('editBanner').classList.remove('show'); $('ordX').classList.add('hide'); $('cxCard').classList.add('hide');
@@ -175,13 +183,14 @@ function resetForm(){
 async function save(){
   const ph = cleanPhone();
   const data = { by: ME ? ME.who : state.admin, id: state.editId, date: $('date').value, admin: state.admin, name: $('name').value.trim(),
-    phone: ph, address: $('address').value.trim(), channel: state.channel, qty: state.qty };
+    phone: ph, address: $('address').value.trim(), channel: state.channel, qty: state.qty, discount: discVal() };
   if (!data.admin) return toast('กรุณาเลือกชื่อแอดมิน','bad');
   if (!data.date) return toast('กรุณาเลือกวันที่รับออเดอร์','bad');
   if (!data.name){ $('name').focus(); return toast('กรุณากรอกชื่อลูกค้า','bad'); }
   if (!/^0\d{8,9}$/.test(ph)){ $('phoneErr').style.display='block'; $('phone').focus(); return toast('เบอร์โทรไม่ถูกต้อง','bad'); }
   if (!data.channel) return toast('กรุณาเลือกช่องทาง Facebook หรือ LINE','bad');
   if (!Object.values(state.qty).some(q => q > 0)) return toast('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ','bad');
+  if ($('discErr').style.display === 'block'){ $('discount').focus(); return toast('ส่วนลดต้องไม่เกินยอดรวมสินค้า','bad'); }
 
   const btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
   try {
@@ -269,6 +278,7 @@ function loadForEdit(i){
   state.admin = o.admin; setAdminChips(o.admin);
   $('name').value = o.name; $('phone').value = o.phone; $('address').value = o.address || ''; $('phoneErr').style.display = 'none';
   state.channel = o.channel; refreshChips('channels','channel');
+  $('discount').value = o.discount ? String(o.discount) : '';
   CFG.products.forEach(p => setQty(p.id, (o.qty || {})[p.id] || 0));
   $('editId').textContent = o.id + (ME && ME.who !== o.admin ? ' (ออเดอร์ของแอดมิน' + o.admin + ' · การแก้ไขจะถูกบันทึกในประวัติ)' : ''); $('editBanner').classList.add('show');
   $('saveBtn').textContent = 'บันทึกการแก้ไข';

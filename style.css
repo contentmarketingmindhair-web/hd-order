@@ -250,3 +250,14 @@ mark{background:var(--ym);color:inherit;border-radius:3px;padding:0 1px}
 .cpy{display:inline-flex;align-items:center;gap:4px;margin-top:8px;border:1.5px solid #111;background:#fff;color:#111;border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .cpy:hover{background:#111;color:#FFC400}
 .ordx-top .cpy{margin:0 0 0 8px}
+
+/* ส่วนลด / ยอดสุทธิ */
+.sumbox{margin-top:12px;border-top:1.5px dashed var(--line,#e5e5e5);padding-top:12px;display:grid;gap:8px}
+.sumrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px;color:var(--ink2)}
+.sumrow b{font-weight:600;color:var(--ink)}
+.sumrow.disc{font-weight:600}
+.discin{display:flex;align-items:center;gap:6px;max-width:170px}
+.discin .field{text-align:right;padding:10px 12px;font-size:16px}
+.discin em{font-style:normal;font-size:14px}
+.sumrow.net{background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;font-weight:600}
+.sumrow.net b{color:var(--y);font-size:20px;font-weight:700}
