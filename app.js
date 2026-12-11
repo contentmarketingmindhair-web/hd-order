@@ -527,7 +527,7 @@ async function boot(){
   try { cached = JSON.parse(localStorage.getItem(CKEY) || 'null'); } catch(e) {}
   if (cached && cached.me && cached.me.role !== 'team') {
     applyCfg(cached);                       // แสดงทันทีจากข้อมูลที่จำไว้
-    preloadAll();                           // อัปเดตทุกส่วนเบื้องหลัง
+    lastRefresh = Date.now(); preloadAll();  // อัปเดตทุกส่วนเบื้องหลัง
     api('config').then(c => {               // แล้วอัปเดตเบื้องหลัง
       const changed = JSON.stringify(c) !== JSON.stringify(cached);
       localStorage.setItem(CKEY, JSON.stringify(c));
@@ -541,8 +541,34 @@ async function boot(){
   await loadingGate();                      // เข้าระบบครั้งแรก: รอโหลดข้อมูลให้ครบก่อน
 }
 
-// รีเฟรชข้อมูลเองเมื่อกลับมาที่หน้าเว็บ และทุก 1 นาทีระหว่างเปิดอยู่
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) { refreshOrders(); fetchHistory().catch(() => {}); } });
+// ---------- รีเฟรชทั้งหมด (ดึงหน้าลง / เปิดแอปกลับมา) ----------
+let lastRefresh = 0, refreshing = null;
+function refreshAll(){
+  if (!ME) return Promise.resolve();
+  if (refreshing) return refreshing;
+  lastRefresh = Date.now();
+  let failed = false;
+  const cfg = api('config').then(c => {
+    const changed = JSON.stringify(c) !== JSON.stringify(CFG);
+    localStorage.setItem(CKEY, JSON.stringify(c));
+    if (changed && formPristine()) applyCfg(c);
+  }).catch(() => { failed = true; });
+  const tasks = [cfg, preloadAll((k, st) => { if (st === 'bad') failed = true; })];
+  if (!$('commView').classList.contains('hide')) {
+    const m = commMonth(cmY, cmM);
+    tasks.push(commFetch(m).then(r => { if (m === commMonth(cmY, cmM)) commRender(r); }).catch(() => { failed = true; }));
+  }
+  refreshing = Promise.all(tasks).then(() => {
+    if (!$('searchView').classList.contains('hide')) renderHistory();
+    if (failed) throw new Error('บางส่วนโหลดไม่สำเร็จ');
+  }).finally(() => { refreshing = null; });
+  return refreshing;
+}
+// เปิดแอปขึ้นมาใหม่ / สลับกลับมาที่แอป → รีเฟรชเอง (PIN เดิมยังจำไว้ ไม่ต้องใส่ใหม่)
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && Date.now() - lastRefresh > 15000) refreshAll().catch(() => {}); });
+window.addEventListener('pageshow', e => { if (e.persisted && ME) refreshAll().catch(() => {}); });
+// ดึงหน้าลงเพื่อรีเฟรช ได้ทุกเมนู
+if (window.initPullToRefresh) initPullToRefresh(() => refreshAll(), { blocked: () => !ME || !$('gate').classList.contains('hide') });
 setInterval(() => { if (!document.hidden && ME) refreshOrders(); }, 60000);
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
