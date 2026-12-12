@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211e">
+<link rel="stylesheet" href="style.css?v=20261212a">
 </head>
 <body>
 
@@ -47,9 +47,10 @@
     </div>
     <nav class="tabs" role="tablist">
       <span class="pill" id="pill"></span>
-      <button class="tab on" id="tabNew" data-tab="form">บันทึกออเดอร์</button>
-      <button class="tab" id="tabEdit" data-tab="search">แก้ไขย้อนหลัง</button>
-      <button class="tab" id="tabComm" data-tab="comm">ค่าคอมของฉัน</button>
+      <button class="tab on" id="tabNew" data-tab="form"><span class="lg">บันทึกออเดอร์</span><span class="sm">บันทึก</span></button>
+      <button class="tab" id="tabOrders" data-tab="orders"><span class="lg" id="tabOrdersL">ออเดอร์ของฉัน</span><span class="sm">ออเดอร์</span></button>
+      <button class="tab" id="tabEdit" data-tab="search"><span class="lg">แก้ไขย้อนหลัง</span><span class="sm">แก้ไข</span></button>
+      <button class="tab" id="tabComm" data-tab="comm"><span class="lg">ค่าคอมของฉัน</span><span class="sm">ค่าคอม</span></button>
     </nav>
   </div>
 </header>
@@ -168,6 +169,23 @@
   </div>
 
   <!-- ====== ค่าคอมของฉัน ====== -->
+  <!-- ====== ออเดอร์ของฉัน / ทั้งหมด ====== -->
+  <section id="ordersView" class="view hide">
+    <div class="card ov-head">
+      <div class="cm-month"><button id="ovPrev" aria-label="เดือนก่อน">‹</button><b id="ovLabel"></b><button id="ovNext" aria-label="เดือนถัดไป">›</button></div>
+      <div class="ov-chips hide" id="ovAdmins"></div>
+      <div class="ov-row">
+        <div class="ov-chips" id="ovStatus"></div>
+        <div class="vt" role="group" aria-label="รูปแบบการแสดง">
+          <button type="button" data-v="grid" aria-label="แบบการ์ด" title="แบบการ์ด"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></button>
+          <button type="button" data-v="rows" aria-label="แบบตาราง" title="แบบตาราง"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        </div>
+      </div>
+      <div class="ov-sum" id="ovSum"></div>
+    </div>
+    <div id="ovList"></div>
+  </section>
+
   <section id="commView" class="view hide">
     <div class="card hide" id="commGate">
       <label class="lbl" for="commPin">ใส่ PIN ค่าคอมส่วนตัว</label>
@@ -198,8 +216,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=20261211e"></script>
-<script src="ptr.js?v=20261211e"></script>
-<script src="app.js?v=20261211e"></script>
+<script src="config.js?v=20261212a"></script>
+<script src="ptr.js?v=20261212a"></script>
+<script src="app.js?v=20261212a"></script>
 </body>
 </html>

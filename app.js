@@ -35,6 +35,7 @@ function localSearch(q){
 }
 function findOrders(q){ return ORDERS ? Promise.resolve(localSearch(q)) : api('searchOrders', q); }
 function onOrdersUpdated(){
+  if (!$('ordersView').classList.contains('hide')) renderOrders();
   // ถ้ากำลังดูผลค้นหาอยู่ ให้แสดงข้อมูลล่าสุดเอง
   if (!$('searchView').classList.contains('hide') && $('results').dataset.q && $('results').dataset.q === $('q').value.trim()) doSearch(true);
 }
@@ -401,7 +402,7 @@ $('rsBtn').onclick = async () => {
 
 // ---------- Tabs ----------
 function showTab(t){
-  const f = t === 'form', s = t === 'search', c = t === 'comm';
+  const f = t === 'form', s = t === 'search', c = t === 'comm', o = t === 'orders';
   $('formView').classList.toggle('hide', !f);
   $('searchView').classList.toggle('hide', !s);
   $('commView').classList.toggle('hide', !c);
@@ -409,11 +410,73 @@ function showTab(t){
   $('tabNew').classList.toggle('on', f);
   $('tabEdit').classList.toggle('on', s);
   $('tabComm').classList.toggle('on', c);
-  document.querySelector('.tabs').classList.toggle('right', s);
-  document.querySelector('.tabs').classList.toggle('t2', c);
+  $('ordersView').classList.toggle('hide', !o);
+  $('tabOrders').classList.toggle('on', o);
+  $('pill').style.transform = 'translateX(' + (f ? 0 : o ? 100 : s ? 200 : 300) + '%)';
   if (s) { setTimeout(() => $('q').focus(), 50); loadHistory(); }
   if (c) commOpen();
+  if (o) ordersOpen();
 }
+
+// ---------- ออเดอร์ของฉัน (แอดมินเห็นของตัวเอง / เจ้าของเห็นทุกคน) ----------
+const OV = { y: new Date().getFullYear(), m: new Date().getMonth(), admin: '', status: '', view: localStorage.getItem('hd_ov_view') || 'grid' };
+const OV_ST = [['', 'ทั้งหมด'], ['รอจัดส่ง', 'รอจัดส่ง'], ['จัดส่งแล้ว', 'จัดส่งแล้ว'], ['ตีกลับ', 'ตีกลับ'], ['ยกเลิก', 'ยกเลิก']];
+function ovChips(box, list, cur, on){
+  $(box).innerHTML = list.map(([v, t]) => '<button type="button" class="oc' + (v === cur ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(t) + '</button>').join('');
+  $(box).onclick = e => { const b = e.target.closest('.oc'); if (b) on(b.dataset.v); };
+}
+function ordersOpen(){
+  const owner = ME && ME.role !== 'admin';
+  $('ovAdmins').classList.toggle('hide', !owner);
+  if (owner) ovChips('ovAdmins', [['', 'ทุกคน']].concat(CFG.admins.map(a => [a, a])), OV.admin, v => { OV.admin = v; ordersOpen(); });
+  ovChips('ovStatus', OV_ST, OV.status, v => { OV.status = v; ordersOpen(); });
+  document.querySelectorAll('.vt button').forEach(b => b.classList.toggle('on', b.dataset.v === OV.view));
+  renderOrders();
+  if (!ORDERS) refreshOrders();
+}
+function renderOrders(){
+  $('ovLabel').textContent = TH_MF[OV.m] + ' ' + (OV.y + 543);
+  if (!ORDERS) { $('ovSum').textContent = ''; $('ovList').innerHTML = '<div class="empty">กำลังโหลดออเดอร์...</div>'; return; }
+  const owner = ME && ME.role !== 'admin';
+  const month = OV.y + '-' + String(OV.m + 1).padStart(2, '0');
+  const list = ORDERS.filter(o => String(o.date).slice(0, 7) === month
+      && (owner ? (!OV.admin || o.admin === OV.admin) : o.admin === (ME && ME.who))
+      && (!OV.status || (o.status || 'รอจัดส่ง') === OV.status))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+  lastResults = list;
+  const live = list.filter(o => o.status !== 'ยกเลิก');
+  const sum = live.reduce((t, o) => t + (Number(o.total) || 0), 0);
+  $('ovSum').innerHTML = '<b>' + fmt(list.length) + '</b> ออเดอร์' + (live.length ? ' · ยอดรวม <b>' + fmt(sum) + '</b> บาท' : '') +
+    (list.length !== live.length ? ' <small>(ไม่นับที่ยกเลิก)</small>' : '');
+  if (!list.length) { $('ovList').innerHTML = '<div class="empty">ไม่มีออเดอร์ในเดือนนี้' + (OV.status ? ' ที่สถานะ "' + esc(OV.status) + '"' : '') + '</div>'; return; }
+  const st = o => statusTag(Object.assign({}, o, { tracking: '' }));
+  if (OV.view === 'rows') {
+    $('ovList').innerHTML = '<div class="card ov-tw"><table class="ov-tbl"><thead><tr><th>วันที่</th><th>ลูกค้า</th><th>เบอร์โทร</th><th>สินค้า</th>' +
+      (owner ? '<th>แอดมิน</th>' : '') + '<th>ช่องทาง</th><th class="r">ส่วนลด</th><th class="r">ยอด</th><th>สถานะ</th><th>เลขพัสดุ</th></tr></thead><tbody>' +
+      list.map((o, i) => '<tr data-i="' + i + '"' + (o.status === 'ยกเลิก' ? ' class="cx"' : '') + '><td>' + esc(o.dateText) + '</td><td><b>' + esc(o.name) + '</b></td><td>' + esc(o.phone) + '</td>' +
+        '<td class="it">' + esc(o.items) + '</td>' + (owner ? '<td>' + esc(o.admin) + '</td>' : '') + '<td>' + esc(o.channel) + '</td>' +
+        '<td class="r">' + (o.discount ? fmt(o.discount) : '-') + '</td><td class="r"><b>' + fmt(o.total) + '</b></td><td>' + st(o) + '</td>' +
+        '<td class="mono">' + esc(String(o.tracking || '').split(',').join(', ')) + '</td></tr>').join('') +
+      '</tbody></table></div>';
+  } else {
+    $('ovList').innerHTML = '<div class="ov-grid">' + list.map((o, i) =>
+      '<div class="res ov-card' + (o.status === 'ยกเลิก' ? ' cx' : '') + '" data-i="' + i + '">' +
+        '<div class="top"><div class="nm">' + esc(o.name) + '</div><div class="amt">' + fmt(o.total) + ' ฿</div></div>' +
+        '<div class="meta"><span class="tag">📅 ' + esc(o.dateText) + '</span><span class="tag">📞 ' + esc(o.phone) + '</span>' +
+          '<span class="tag ' + (o.channel === 'Facebook' ? 'fb' : 'line') + '">' + esc(o.channel) + '</span>' +
+          (owner ? '<span class="tag">แอดมิน ' + esc(o.admin) + '</span>' : '') + st(o) + '</div>' +
+        '<div class="it">' + esc(o.items) + (o.discount ? ' · <b>ส่วนลด ' + fmt(o.discount) + ' ฿</b>' : '') + '</div>' +
+        (o.tracking ? '<div class="it mono">📦 ' + esc(String(o.tracking).split(',').join(' · ')) + '</div>' : '') +
+      '</div>').join('') + '</div>';
+  }
+}
+$('ovList').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (r) loadForEdit(+r.dataset.i); });
+$('ovPrev').onclick = () => { OV.m--; if (OV.m < 0) { OV.m = 11; OV.y--; } renderOrders(); };
+$('ovNext').onclick = () => { OV.m++; if (OV.m > 11) { OV.m = 0; OV.y++; } renderOrders(); };
+document.querySelectorAll('.vt button').forEach(b => b.onclick = () => {
+  OV.view = b.dataset.v; localStorage.setItem('hd_ov_view', OV.view);
+  document.querySelectorAll('.vt button').forEach(x => x.classList.toggle('on', x === b)); renderOrders();
+});
 
 // ---------- ค่าคอมของฉัน (PIN ส่วนตัว แยกจาก PIN ทีม) ----------
 const COMM_KEY = 'hd_comm_pin';
@@ -497,6 +560,7 @@ function applyCfg(c){
   const a = own ? ME.who : localStorage.getItem('hd_admin');
   if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
   hello();
+  $('tabOrdersL').textContent = own ? 'ออเดอร์ของฉัน' : 'ออเดอร์ทั้งหมด';
 }
 // ---------- โหลดข้อมูลทั้งหมดเตรียมไว้ (ออเดอร์ / ประวัติ / ค่าคอมเดือนนี้+เดือนก่อน) ----------
 function preloadAll(onStep){

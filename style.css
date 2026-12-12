@@ -275,3 +275,38 @@ mark{background:var(--ym);color:inherit;border-radius:3px;padding:0 1px}
 @keyframes glspin{to{transform:rotate(360deg)}}
 .gate.loading .gate-card p{display:none}
 .gate.loading .gate-card h2::after{content:'กำลังโหลดข้อมูล...';display:block;font-size:14px;font-weight:400;color:var(--mute);margin:4px 0 14px}
+
+/* 4 แท็บ */
+.pill{width:calc((100% - 8px) / 4)!important}
+.tab .sm{display:none}
+@media (max-width:520px){ .tab .lg{display:none} .tab .sm{display:inline} }
+/* ออเดอร์ของฉัน */
+.ov-head{padding:14px}
+.ov-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.ov-chips::-webkit-scrollbar{display:none}
+#ovAdmins{margin-bottom:10px}
+.oc{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font:inherit;font-size:13.5px;color:var(--ink2);cursor:pointer;transition:all .15s}
+.oc.on{background:var(--ink);border-color:var(--ink);color:var(--y);font-weight:600}
+.ov-row{display:flex;align-items:center;gap:10px}
+.ov-row .ov-chips{flex:1;min-width:0}
+.vt{flex:none;display:flex;background:#f1f1ee;border-radius:12px;padding:3px}
+.vt button{border:0;background:transparent;width:38px;height:34px;border-radius:9px;display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.vt button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.vt button.on{background:var(--y);color:var(--ink);box-shadow:0 2px 8px rgba(245,176,0,.35)}
+.ov-sum{margin-top:12px;font-size:14px;color:var(--ink2)}
+.ov-sum b{color:var(--ink)}
+.ov-sum small{color:var(--mute)}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.ov-grid .res{margin:0}
+.res.cx,.ov-tbl tr.cx{opacity:.55}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.ov-tw{padding:0;overflow-x:auto}
+.ov-tbl{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ov-tbl th{background:#fafaf7;font-size:12px;font-weight:600;color:var(--mute);text-align:left;padding:10px 12px;white-space:nowrap;border-bottom:1.5px solid var(--line)}
+.ov-tbl td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+.ov-tbl td.it{white-space:normal;min-width:180px;color:var(--ink2)}
+.ov-tbl .r{text-align:right}
+.ov-tbl tbody tr{cursor:pointer;transition:background .12s}
+.ov-tbl tbody tr:hover{background:var(--yl)}
+.ov-tbl tbody tr:last-child td{border-bottom:0}
+@media (min-width:900px){ #ordersView{max-width:1180px;margin:0 auto} }
