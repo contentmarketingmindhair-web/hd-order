@@ -36,6 +36,7 @@ function localSearch(q){
 function findOrders(q){ return ORDERS ? Promise.resolve(localSearch(q)) : api('searchOrders', q); }
 function onOrdersUpdated(){
   if (!$('ordersView').classList.contains('hide')) renderOrders();
+  if (sheetOrder && ORDERS) { const n = ORDERS.find(x => x.id === sheetOrder.id); if (n && JSON.stringify(n) !== JSON.stringify(sheetOrder)) { const st = $('sheetBody').scrollTop; openSheet(n); $('sheetBody').scrollTop = st; } }
   // ถ้ากำลังดูผลค้นหาอยู่ ให้แสดงข้อมูลล่าสุดเอง
   if (!$('searchView').classList.contains('hide') && $('results').dataset.q && $('results').dataset.q === $('q').value.trim()) doSearch(true);
 }
@@ -419,7 +420,7 @@ function showTab(t){
 }
 
 // ---------- ออเดอร์ของฉัน (แอดมินเห็นของตัวเอง / เจ้าของเห็นทุกคน) ----------
-const OV = { y: new Date().getFullYear(), m: new Date().getMonth(), admin: '', status: '', view: localStorage.getItem('hd_ov_view') || 'grid' };
+const OV = { y: new Date().getFullYear(), m: new Date().getMonth(), admin: '', status: '', view: 'grid' };
 const OV_ST = [['', 'ทั้งหมด'], ['รอจัดส่ง', 'รอจัดส่ง'], ['จัดส่งแล้ว', 'จัดส่งแล้ว'], ['ตีกลับ', 'ตีกลับ'], ['ยกเลิก', 'ยกเลิก']];
 function ovChips(box, list, cur, on){
   $(box).innerHTML = list.map(([v, t]) => '<button type="button" class="oc' + (v === cur ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(t) + '</button>').join('');
@@ -430,7 +431,6 @@ function ordersOpen(){
   $('ovAdmins').classList.toggle('hide', !owner);
   if (owner) ovChips('ovAdmins', [['', 'ทุกคน']].concat(CFG.admins.map(a => [a, a])), OV.admin, v => { OV.admin = v; ordersOpen(); });
   ovChips('ovStatus', OV_ST, OV.status, v => { OV.status = v; ordersOpen(); });
-  document.querySelectorAll('.vt button').forEach(b => b.classList.toggle('on', b.dataset.v === OV.view));
   renderOrders();
   if (!ORDERS) refreshOrders();
 }
@@ -450,15 +450,7 @@ function renderOrders(){
     (list.length !== live.length ? ' <small>(ไม่นับที่ยกเลิก)</small>' : '');
   if (!list.length) { $('ovList').innerHTML = '<div class="empty">ไม่มีออเดอร์ในเดือนนี้' + (OV.status ? ' ที่สถานะ "' + esc(OV.status) + '"' : '') + '</div>'; return; }
   const st = o => statusTag(Object.assign({}, o, { tracking: '' }));
-  if (OV.view === 'rows') {
-    $('ovList').innerHTML = '<div class="card ov-tw"><table class="ov-tbl"><thead><tr><th>วันที่</th><th>ลูกค้า</th><th>เบอร์โทร</th><th>สินค้า</th>' +
-      (owner ? '<th>แอดมิน</th>' : '') + '<th>ช่องทาง</th><th class="r">ส่วนลด</th><th class="r">ยอด</th><th>สถานะ</th><th>เลขพัสดุ</th></tr></thead><tbody>' +
-      list.map((o, i) => '<tr data-i="' + i + '"' + (o.status === 'ยกเลิก' ? ' class="cx"' : '') + '><td>' + esc(o.dateText) + '</td><td><b>' + esc(o.name) + '</b></td><td>' + esc(o.phone) + '</td>' +
-        '<td class="it">' + esc(o.items) + '</td>' + (owner ? '<td>' + esc(o.admin) + '</td>' : '') + '<td>' + esc(o.channel) + '</td>' +
-        '<td class="r">' + (o.discount ? fmt(o.discount) : '-') + '</td><td class="r"><b>' + fmt(o.total) + '</b></td><td>' + st(o) + '</td>' +
-        '<td class="mono">' + esc(String(o.tracking || '').split(',').join(', ')) + '</td></tr>').join('') +
-      '</tbody></table></div>';
-  } else {
+  {
     $('ovList').innerHTML = '<div class="ov-grid">' + list.map((o, i) =>
       '<div class="res ov-card' + (o.status === 'ยกเลิก' ? ' cx' : '') + '" data-i="' + i + '">' +
         '<div class="top"><div class="nm">' + esc(o.name) + '</div><div class="amt">' + fmt(o.total) + ' ฿</div></div>' +
@@ -470,13 +462,89 @@ function renderOrders(){
       '</div>').join('') + '</div>';
   }
 }
-$('ovList').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (r) loadForEdit(+r.dataset.i); });
+$('ovList').addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (r) openSheet(lastResults[+r.dataset.i]); });
 $('ovPrev').onclick = () => { OV.m--; if (OV.m < 0) { OV.m = 11; OV.y--; } renderOrders(); };
 $('ovNext').onclick = () => { OV.m++; if (OV.m > 11) { OV.m = 0; OV.y++; } renderOrders(); };
-document.querySelectorAll('.vt button').forEach(b => b.onclick = () => {
-  OV.view = b.dataset.v; localStorage.setItem('hd_ov_view', OV.view);
-  document.querySelectorAll('.vt button').forEach(x => x.classList.toggle('on', x === b)); renderOrders();
-});
+
+// ---------- รายละเอียดออเดอร์: แผ่นเด้งจากด้านล่าง ----------
+let sheetOrder = null;
+function dRow(k, v){ return v === '' || v == null ? '' : '<div class="dr"><span>' + k + '</span><b>' + v + '</b></div>'; }
+const thD = s => { const p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + (Number(p[0]) + 543) : esc(s); };
+function openSheet(o){
+  if (!o) return; sheetOrder = o;
+  const lines = CFG.products.filter(p => (o.qty || {})[p.id] > 0).map(p => { const q = o.qty[p.id];
+    return '<div class="li"><span>' + esc(p.name) + ' <em>× ' + fmt(q) + '</em></span><b>' + fmt(q * p.price) + ' ฿</b></div>'; });
+  const sub = CFG.products.reduce((t, p) => t + ((o.qty || {})[p.id] || 0) * p.price, 0);
+  const trk = String(o.tracking || '').split(',').filter(Boolean);
+  const tel = String(o.phone || '').replace(/\D/g, '');
+  $('sheetBody').innerHTML =
+    '<div class="sh-head"><div><h3 id="shName">' + esc(o.name) + '</h3><div class="sh-tags">' + statusTag(Object.assign({}, o, { tracking: '' })) +
+      '<span class="tag ' + (o.channel === 'Facebook' ? 'fb' : 'line') + '">' + esc(o.channel) + '</span></div></div>' +
+      '<div class="sh-amt">' + fmt(o.total) + '<small>บาท</small></div></div>' +
+    '<div class="sh-sec">' +
+      dRow('รหัสออเดอร์', '<span class="mono">' + esc(o.id) + '</span>') +
+      dRow('วันที่รับออเดอร์', esc(o.dateText)) +
+      dRow('แอดมิน', esc(o.admin)) +
+      dRow('เบอร์โทร', tel ? '<a href="tel:' + tel + '">' + esc(o.phone) + ' 📞</a>' : '') +
+      (o.address ? '<div class="dr col"><span>ที่อยู่</span><b>' + esc(o.address) + '</b></div>' : '') +
+    '</div>' +
+    '<div class="sh-sec"><div class="sh-t">สินค้า</div>' + (lines.join('') || '<div class="li"><span>' + esc(o.items) + '</span></div>') +
+      '<div class="li sum"><span>ยอดรวมสินค้า</span><b>' + fmt(sub || o.total) + ' ฿</b></div>' +
+      (o.discount ? '<div class="li sum"><span>ส่วนลด</span><b>− ' + fmt(o.discount) + ' ฿</b></div>' : '') +
+      '<div class="li net"><span>ยอดสุทธิ</span><b>' + fmt(o.total) + ' ฿</b></div></div>' +
+    '<div class="sh-sec"><div class="sh-t">การจัดส่ง</div>' +
+      dRow('สถานะ', esc(o.status || 'รอจัดส่ง')) +
+      (trk.length ? '<div class="dr col"><span>เลขพัสดุ' + (trk.length > 1 ? ' (' + trk.length + ' กล่อง)' : '') + '</span><b class="mono">' + trk.map(esc).join('<br>') + '</b></div>' : dRow('เลขพัสดุ', '<span class="mute">ยังไม่มี</span>')) +
+      dRow('วันที่จัดส่ง', o.shipDate ? thD(o.shipDate) : '') +
+      dRow('วันที่ตีกลับ', o.returnDate ? thD(o.returnDate) : '') +
+      dRow(o.status === 'ยกเลิก' ? 'เหตุผลที่ยกเลิก' : 'หมายเหตุ', o.returnNote ? esc(o.returnNote) : '') +
+    '</div>' +
+    '<div class="sh-act">' + (trk.length ? '<button type="button" class="btn ghost sm" id="shCopy">📋 คัดลอกเลขพัสดุ</button>' : '') +
+      '<button type="button" class="btn sm" id="shEdit">แก้ไขออเดอร์</button></div>';
+  if ($('shCopy')) $('shCopy').onclick = () => copyText(trackText(o));
+  $('shEdit').onclick = () => { const i = lastResults.indexOf(o); closeSheet(true); if (i >= 0) loadForEdit(i); };
+  const w = $('sheet'), sh = w.querySelector('.sheet');
+  sh.style.transition = 'none'; sh.style.transform = ''; $('sheetBody').scrollTop = 0;
+  w.classList.add('open'); w.setAttribute('aria-hidden', 'false'); document.body.classList.add('noscroll');
+  requestAnimationFrame(() => { sh.style.transition = ''; });
+}
+function closeSheet(instant){
+  const w = $('sheet'), sh = w.querySelector('.sheet');
+  if (instant === true) sh.style.transition = 'none';
+  sh.style.transform = '';
+  w.classList.remove('open'); w.setAttribute('aria-hidden', 'true'); document.body.classList.remove('noscroll');
+  if (instant === true) requestAnimationFrame(() => { sh.style.transition = ''; });
+  sheetOrder = null;
+}
+$('sheetBg').onclick = closeSheet;
+$('sheetX').onclick = closeSheet;
+$('sheetTop').addEventListener('click', e => { if (!e.target.closest('.sheet-x')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOrder) closeSheet(); });
+// ปัดลงเพื่อปิด (จับได้ทั้งแถบด้านบน และเนื้อหาเมื่อเลื่อนอยู่บนสุด)
+(() => {
+  const sh = document.querySelector('#sheet .sheet'), body = $('sheetBody');
+  let y0 = null, dy = 0, t0 = 0, drag = false;
+  sh.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const inBody = body.contains(e.target);
+    if (inBody && body.scrollTop > 0) { y0 = null; return; }
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; drag = false;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (!drag) { if (dy > 6) { drag = true; sh.style.transition = 'none'; } else if (dy < -6) { y0 = null; return; } else return; }
+    if (e.cancelable) e.preventDefault();
+    sh.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return; y0 = null;
+    if (!drag) return; drag = false; sh.style.transition = '';
+    const fast = dy > 40 && Date.now() - t0 < 250;
+    if (dy > sh.offsetHeight * 0.25 || fast) closeSheet(); else sh.style.transform = '';
+  };
+  sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
+})();
 
 // ---------- ค่าคอมของฉัน (PIN ส่วนตัว แยกจาก PIN ทีม) ----------
 const COMM_KEY = 'hd_comm_pin';
@@ -632,7 +700,7 @@ function refreshAll(){
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ME && Date.now() - lastRefresh > 15000) refreshAll().catch(() => {}); });
 window.addEventListener('pageshow', e => { if (e.persisted && ME) refreshAll().catch(() => {}); });
 // ดึงหน้าลงเพื่อรีเฟรช ได้ทุกเมนู
-if (window.initPullToRefresh) initPullToRefresh(() => refreshAll(), { blocked: () => !ME || !$('gate').classList.contains('hide') });
+if (window.initPullToRefresh) initPullToRefresh(() => refreshAll(), { blocked: () => !ME || !$('gate').classList.contains('hide') || !!sheetOrder });
 setInterval(() => { if (!document.hidden && ME) refreshOrders(); }, 60000);
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
