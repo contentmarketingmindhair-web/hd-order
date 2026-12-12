@@ -36,6 +36,7 @@ function localSearch(q){
 function findOrders(q){ return ORDERS ? Promise.resolve(localSearch(q)) : api('searchOrders', q); }
 function onOrdersUpdated(){
   if (!$('ordersView').classList.contains('hide')) renderOrders();
+  if (!$('dashView').classList.contains('hide')) renderDash();
   if (sheetOrder && ORDERS) { const n = ORDERS.find(x => x.id === sheetOrder.id); if (n && JSON.stringify(n) !== JSON.stringify(sheetOrder)) { const st = $('sheetBody').scrollTop; openSheet(n); $('sheetBody').scrollTop = st; } }
   // ถ้ากำลังดูผลค้นหาอยู่ ให้แสดงข้อมูลล่าสุดเอง
   if (!$('searchView').classList.contains('hide') && $('results').dataset.q && $('results').dataset.q === $('q').value.trim()) doSearch(true);
@@ -402,22 +403,128 @@ $('rsBtn').onclick = async () => {
 };
 
 // ---------- Tabs ----------
-function showTab(t){
-  const f = t === 'form', s = t === 'search', c = t === 'comm', o = t === 'orders';
-  $('formView').classList.toggle('hide', !f);
-  $('searchView').classList.toggle('hide', !s);
-  $('commView').classList.toggle('hide', !c);
-  $('bar').classList.toggle('hide', !f);
-  $('tabNew').classList.toggle('on', f);
-  $('tabEdit').classList.toggle('on', s);
-  $('tabComm').classList.toggle('on', c);
-  $('ordersView').classList.toggle('hide', !o);
-  $('tabOrders').classList.toggle('on', o);
-  $('pill').style.transform = 'translateX(' + (f ? 0 : o ? 100 : s ? 200 : 300) + '%)';
-  if (s) { setTimeout(() => $('q').focus(), 50); loadHistory(); }
-  if (c) commOpen();
-  if (o) ordersOpen();
+const VIEWS = { form: 'formView', orders: 'ordersView', search: 'searchView', comm: 'commView', dash: 'dashView' };
+function placePill(){
+  const tabs = [...document.querySelectorAll('.tabs .tab')].filter(b => !b.classList.contains('hide'));
+  const i = Math.max(0, tabs.findIndex(b => b.classList.contains('on')));
+  $('pill').style.width = 'calc((100% - 8px) / ' + tabs.length + ')';
+  $('pill').style.transform = 'translateX(' + (i * 100) + '%)';
 }
+function showTab(t){
+  if ($('tab_' + t) && $('tab_' + t).classList.contains('hide')) t = 'form';
+  Object.keys(VIEWS).forEach(k => { $(VIEWS[k]).classList.toggle('hide', k !== t); });
+  document.querySelectorAll('.tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('bar').classList.toggle('hide', t !== 'form');
+  placePill();
+  if (t === 'search') { setTimeout(() => $('q').focus(), 50); loadHistory(); }
+  if (t === 'comm') commOpen();
+  if (t === 'orders') ordersOpen();
+  if (t === 'dash') dashOpen();
+}
+
+// ---------- แดชบอร์ด (เฉพาะเจ้าของ / หัวหน้าฝ่าย) ----------
+const DASH_WHO = ['เจ้าของ', 'Head ฝ่าย'];
+const canDash = () => !!(ME && ME.role !== 'admin' && DASH_WHO.indexOf(ME.who) >= 0);
+const DB = { y: new Date().getFullYear(), m: new Date().getMonth() };
+const RATE = 0.04;
+function dashStats(y, m){
+  const month = y + '-' + String(m + 1).padStart(2, '0');
+  const all = (ORDERS || []).filter(o => String(o.date).slice(0, 7) === month);
+  const live = all.filter(o => o.status !== 'ยกเลิก');
+  const S = { month, all, live, n: live.length, sales: 0, ship: 0, shipN: 0, ret: 0, retN: 0, wait: 0, waitN: 0, cx: all.length - live.length, disc: 0 };
+  live.forEach(o => {
+    const t = Number(o.total) || 0; S.sales += t; S.disc += Number(o.discount) || 0;
+    if (o.status === 'จัดส่งแล้ว') { S.ship += t; S.shipN++; }
+    else if (o.status === 'ตีกลับ') { S.ret += t; S.retN++; }
+    else { S.wait += t; S.waitN++; }
+  });
+  S.aov = S.n ? S.sales / S.n : 0;
+  S.retRate = (S.shipN + S.retN) ? S.retN / (S.shipN + S.retN) : 0;
+  S.com = S.ship * RATE;
+  const ph = {}; live.forEach(o => { const p = String(o.phone).replace(/\D/g, ''); ph[p] = (ph[p] || 0) + 1; });
+  S.cust = Object.keys(ph).length;
+  return S;
+}
+function delta(cur, prev, invert, pct){
+  if (!prev) return '';
+  const d = pct ? (cur - prev) * 100 : (cur - prev) / prev * 100;
+  if (!isFinite(d) || Math.abs(d) < 0.05) return '<span class="dl eq">เท่าเดิม</span>';
+  const up = d > 0, good = invert ? !up : up;
+  return '<span class="dl ' + (good ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + ' ' + Math.abs(d).toFixed(pct ? 1 : 0) + (pct ? ' จุด' : '%') + '</span>';
+}
+function dashOpen(){ renderDash(); if (!ORDERS) refreshOrders(); }
+function renderDash(){
+  $('dbLabel').textContent = TH_MF[DB.m] + ' ' + (DB.y + 543);
+  if (!ORDERS) { $('dashBody').innerHTML = '<div class="empty">กำลังโหลดข้อมูล...</div>'; return; }
+  const S = dashStats(DB.y, DB.m), pv = new Date(DB.y, DB.m - 1, 1), P = dashStats(pv.getFullYear(), pv.getMonth());
+  const pct = x => (x * 100).toFixed(1) + '%';
+  const vsTxt = 'เทียบ ' + TH_MF[pv.getMonth()];
+  if (!S.all.length) { $('dashBody').innerHTML = '<div class="empty">ยังไม่มีออเดอร์ในเดือนนี้</div>'; return; }
+  // ยอดรายวัน
+  const days = new Date(DB.y, DB.m + 1, 0).getDate(), daily = Array(days).fill(0), dailyN = Array(days).fill(0);
+  S.live.forEach(o => { const d = Number(String(o.date).slice(8, 10)) - 1; if (d >= 0 && d < days) { daily[d] += Number(o.total) || 0; dailyN[d]++; } });
+  const mx = Math.max(1, ...daily), W = 100 / days;
+  const today = new Date(); const isCur = today.getFullYear() === DB.y && today.getMonth() === DB.m;
+  const bars = daily.map((v, i) => '<div class="db-col' + (isCur && i === today.getDate() - 1 ? ' today' : '') + '" data-tip="' + (i + 1) + ' ' + TH_MF[DB.m].slice(0, 3) + '. · ' + fmt(v) + ' บาท · ' + dailyN[i] + ' ออเดอร์">' +
+    '<i style="height:' + (v ? Math.max(3, v / mx * 100) : 0) + '%"></i></div>').join('');
+  const best = daily.indexOf(Math.max(...daily));
+  // แยกตามแอดมิน
+  const byA = {}; CFG.admins.forEach(a => byA[a] = { a, n: 0, sales: 0, ship: 0, shipN: 0, retN: 0 });
+  S.live.forEach(o => { const r = byA[o.admin] || (byA[o.admin] = { a: o.admin, n: 0, sales: 0, ship: 0, shipN: 0, retN: 0 });
+    r.n++; r.sales += Number(o.total) || 0; if (o.status === 'จัดส่งแล้ว') { r.shipN++; r.ship += Number(o.total) || 0; } if (o.status === 'ตีกลับ') r.retN++; });
+  const adm = Object.values(byA).filter(r => r.n).sort((a, b) => b.sales - a.sales), amx = Math.max(1, ...adm.map(r => r.sales));
+  // ช่องทาง
+  const ch = { Facebook: { n: 0, v: 0 }, LINE: { n: 0, v: 0 } };
+  S.live.forEach(o => { const c = ch[o.channel] || (ch[o.channel] = { n: 0, v: 0 }); c.n++; c.v += Number(o.total) || 0; });
+  const fbP = S.sales ? ch.Facebook.v / S.sales * 100 : 0, lnP = S.sales ? ch.LINE.v / S.sales * 100 : 0;
+  // สินค้า
+  const prod = CFG.products.map(p => { let q = 0; S.live.forEach(o => q += (o.qty || {})[p.id] || 0); return { name: p.name, q, v: q * p.price }; })
+    .filter(x => x.q).sort((a, b) => b.v - a.v);
+  const pmx = Math.max(1, ...prod.map(x => x.v));
+
+  $('dashBody').innerHTML =
+    '<div class="db-hero"><span>ยอดขายเดือนนี้</span><b>' + fmt(S.sales) + '<small> บาท</small></b>' +
+      '<div class="db-hero-s">' + fmt(S.n) + ' ออเดอร์ ' + delta(S.sales, P.sales) + ' <em>' + vsTxt + ' (' + fmt(P.sales) + ' บาท)</em></div></div>' +
+    '<div class="db-tiles">' +
+      tile('รายได้ที่จัดส่งแล้ว', fmt(S.ship) + ' ฿', S.shipN + ' ออเดอร์ · ' + (S.sales ? Math.round(S.ship / S.sales * 100) : 0) + '% ของยอดขาย', delta(S.ship, P.ship)) +
+      tile('รายได้ต่อออเดอร์', fmt(Math.round(S.aov)) + ' ฿', 'เฉลี่ยต่อ 1 ออเดอร์', delta(S.aov, P.aov)) +
+      tile('ตีกลับ', fmt(S.ret) + ' ฿', S.retN + ' ออเดอร์ · อัตราตีกลับ ' + pct(S.retRate), delta(S.retRate, P.retRate, true, true), 'warn') +
+      tile('รอจัดส่ง', fmt(S.wait) + ' ฿', S.waitN + ' ออเดอร์', '') +
+      tile('ส่วนลดที่ให้ไป', fmt(S.disc) + ' ฿', S.sales ? 'คิดเป็น ' + (S.disc / (S.sales + S.disc) * 100).toFixed(1) + '% ของราคาเต็ม' : '', '') +
+      tile('ค่าคอมแอดมิน (4%)', fmt(Math.round(S.com)) + ' ฿', 'จากยอดที่จัดส่งแล้ว', '') +
+      tile('ลูกค้า', fmt(S.cust) + ' คน', S.n > S.cust ? 'สั่งซ้ำ ' + (S.n - S.cust) + ' ออเดอร์' : 'ไม่มีการสั่งซ้ำ', delta(S.cust, P.cust)) +
+      tile('ยกเลิก', fmt(S.cx) + ' ออเดอร์', 'ไม่นับในยอดขาย', '') +
+    '</div>' +
+    '<div class="card db-card"><div class="db-h"><b>ยอดขายรายวัน</b><small>' + (daily[best] ? 'สูงสุดวันที่ ' + (best + 1) + ' · ' + fmt(daily[best]) + ' บาท' : '') + '</small></div>' +
+      '<div class="db-chart"><div class="db-max">' + fmt(mx) + '</div><div class="db-bars" style="--w:' + W + '%">' + bars + '</div></div>' +
+      '<div class="db-x"><span>1</span><span>' + Math.ceil(days / 2) + '</span><span>' + days + '</span></div></div>' +
+    '<div class="card db-card"><div class="db-h"><b>แยกตามแอดมิน</b><small>เรียงตามยอดขาย</small></div>' +
+      adm.map(r => '<div class="db-row"><div class="db-rl"><b>' + esc(r.a) + '</b><small>' + r.n + ' ออเดอร์' + (r.retN ? ' · ตีกลับ ' + r.retN : '') + '</small></div>' +
+        '<div class="db-rb"><i style="width:' + (r.sales / amx * 100) + '%"></i></div><div class="db-rv">' + fmt(r.sales) + '</div></div>').join('') + '</div>' +
+    '<div class="card db-card"><div class="db-h"><b>ช่องทางการขาย</b><small>สัดส่วนยอดขาย</small></div>' +
+      '<div class="db-split"><i class="db-fb" style="width:' + fbP + '%"></i><i class="db-ln" style="width:' + lnP + '%"></i></div>' +
+      '<div class="db-leg"><span><i class="db-fb"></i>Facebook <b>' + Math.round(fbP) + '%</b> · ' + fmt(ch.Facebook.v) + ' ฿ · ' + ch.Facebook.n + ' ออเดอร์</span>' +
+      '<span><i class="db-ln"></i>LINE <b>' + Math.round(lnP) + '%</b> · ' + fmt(ch.LINE.v) + ' ฿ · ' + ch.LINE.n + ' ออเดอร์</span></div></div>' +
+    '<div class="card db-card"><div class="db-h"><b>สินค้าขายดี</b><small>ตามยอดขาย (ราคาเต็มก่อนส่วนลด)</small></div>' +
+      prod.map(x => '<div class="db-row"><div class="db-rl"><b>' + esc(x.name) + '</b><small>' + fmt(x.q) + ' ชิ้น</small></div>' +
+        '<div class="db-rb"><i style="width:' + (x.v / pmx * 100) + '%"></i></div><div class="db-rv">' + fmt(x.v) + '</div></div>').join('') + '</div>' +
+    '<p class="cm-sub">นับตามวันที่รับออเดอร์ · ยอดขาย = ทุกออเดอร์ยกเว้นที่ยกเลิก · อัตราตีกลับ = ตีกลับ ÷ (จัดส่งแล้ว + ตีกลับ) · ลูกค้านับจากเบอร์โทรไม่ซ้ำ</p>';
+}
+function tile(k, v, sub, d, cls){ return '<div class="card db-t' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b><small>' + sub + '</small>' + (d ? '<div>' + d + '</div>' : '') + '</div>'; }
+$('dbPrev').onclick = () => { DB.m--; if (DB.m < 0) { DB.m = 11; DB.y--; } renderDash(); };
+$('dbNext').onclick = () => { DB.m++; if (DB.m > 11) { DB.m = 0; DB.y++; } renderDash(); };
+// ทูลทิปกราฟรายวัน (เมาส์ / แตะ)
+(() => {
+  const tip = document.createElement('div'); tip.className = 'db-tip hide'; document.body.appendChild(tip);
+  const show = (el, x, y) => { tip.textContent = el.dataset.tip; tip.classList.remove('hide');
+    const w = tip.offsetWidth; tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x - w / 2)) + 'px'; tip.style.top = (y - 44) + 'px';
+    document.querySelectorAll('.db-col.on').forEach(c => c.classList.remove('on')); el.classList.add('on'); };
+  const hide = () => { tip.classList.add('hide'); document.querySelectorAll('.db-col.on').forEach(c => c.classList.remove('on')); };
+  $('dashBody').addEventListener('mousemove', e => { const c = e.target.closest('.db-col'); if (c) show(c, e.clientX, e.clientY); else hide(); });
+  $('dashBody').addEventListener('mouseleave', hide);
+  $('dashBody').addEventListener('click', e => { const c = e.target.closest('.db-col'); if (c) { const r = c.getBoundingClientRect(); show(c, r.left + r.width / 2, r.top + 20); } else hide(); });
+  window.addEventListener('scroll', hide, { passive: true });
+})();
 
 // ---------- ออเดอร์ของฉัน (แอดมินเห็นของตัวเอง / เจ้าของเห็นทุกคน) ----------
 const OV = { y: new Date().getFullYear(), m: new Date().getMonth(), admin: '', status: '', view: 'grid' };
@@ -629,6 +736,8 @@ function applyCfg(c){
   if (a && CFG.admins.includes(a)) { state.admin = a; refreshChips('admins','admin'); }
   hello();
   $('tabOrdersL').textContent = own ? 'ออเดอร์ของฉัน' : 'ออเดอร์ทั้งหมด';
+  $('tab_dash').classList.toggle('hide', !canDash());
+  if ($('tab_dash').classList.contains('hide') && !$('dashView').classList.contains('hide')) showTab('form'); else placePill();
 }
 // ---------- โหลดข้อมูลทั้งหมดเตรียมไว้ (ออเดอร์ / ประวัติ / ค่าคอมเดือนนี้+เดือนก่อน) ----------
 function preloadAll(onStep){

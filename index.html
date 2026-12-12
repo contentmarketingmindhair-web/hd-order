@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212b">
+<link rel="stylesheet" href="style.css?v=20261212c">
 </head>
 <body>
 
@@ -51,6 +51,7 @@
       <button class="tab" id="tabOrders" data-tab="orders"><span class="lg" id="tabOrdersL">ออเดอร์ของฉัน</span><span class="sm">ออเดอร์</span></button>
       <button class="tab" id="tabEdit" data-tab="search"><span class="lg">แก้ไขย้อนหลัง</span><span class="sm">แก้ไข</span></button>
       <button class="tab" id="tabComm" data-tab="comm"><span class="lg">ค่าคอมของฉัน</span><span class="sm">ค่าคอม</span></button>
+      <button class="tab hide" id="tab_dash" data-tab="dash"><span class="lg">แดชบอร์ด</span><span class="sm">สรุป</span></button>
     </nav>
   </div>
 </header>
@@ -182,6 +183,12 @@
     <div id="ovList"></div>
   </section>
 
+  <!-- ====== แดชบอร์ด (เจ้าของ / หัวหน้าฝ่าย) ====== -->
+  <section id="dashView" class="view hide">
+    <div class="cm-month"><button id="dbPrev" aria-label="เดือนก่อน">‹</button><b id="dbLabel"></b><button id="dbNext" aria-label="เดือนถัดไป">›</button></div>
+    <div id="dashBody"></div>
+  </section>
+
   <section id="commView" class="view hide">
     <div class="card hide" id="commGate">
       <label class="lbl" for="commPin">ใส่ PIN ค่าคอมส่วนตัว</label>
@@ -225,8 +232,8 @@
   </div>
 </div>
 
-<script src="config.js?v=20261212b"></script>
-<script src="ptr.js?v=20261212b"></script>
-<script src="app.js?v=20261212b"></script>
+<script src="config.js?v=20261212c"></script>
+<script src="ptr.js?v=20261212c"></script>
+<script src="app.js?v=20261212c"></script>
 </body>
 </html>
