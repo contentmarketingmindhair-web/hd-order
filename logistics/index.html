@@ -126,6 +126,23 @@
   .ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
   .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
   @media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
+  .sheet.wide{max-width:860px}
+  .pdfdrop{display:block;margin-top:10px;border:2px dashed #cbd5e1;border-radius:14px;padding:12px;text-align:center;cursor:pointer;transition:all .15s}
+  .pdfdrop input{display:none}
+  .pdfdrop b{display:block;font-size:14.5px}
+  .pdfdrop span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+  .pdfdrop:hover,.pdfdrop.over{border-color:#FFC400;background:#fffbea}
+  .pr{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);font-size:14px}
+  .pr:first-child{border-top:0}
+  .pr input[type=checkbox]{width:20px;height:20px;accent-color:#111}
+  .pr small{display:block;color:var(--mute);font-size:12px}
+  .pr .who b{font-weight:600}
+  .pr select,.pr .tin{width:100%;min-height:38px;padding:6px 8px;font:600 14px ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+  .pr.bad{opacity:.6}
+  .pr .warn{color:#b45309}
+  .pr .err{color:#be123c}
+  .pdf-sum{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .pdf-act{position:sticky;bottom:-18px;background:#fff;padding:12px 0 4px;margin-top:8px;border-top:1px solid var(--line)}
   .sheet h3{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;align-items:center}
   .sheet h3 button{border:0;background:#f1f5f9;width:34px;height:34px;border-radius:10px;font-size:18px;cursor:pointer}
   #reader{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:60px}
@@ -198,6 +215,11 @@
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
         สแกนเลขพัสดุ เพื่อหา/เลือกออเดอร์
       </button>
+      <label class="pdfdrop" id="pdfDrop">
+        <input type="file" accept="application/pdf,.pdf" id="pdfIn" multiple>
+        <b>📄 นำเข้าเลขพัสดุจากไฟล์ PDF</b>
+        <span>แตะเพื่อเลือกไฟล์ หรือลากไฟล์ใบปะหน้ามาวางตรงนี้</span>
+      </label>
     </div>
 
     <div class="card">
@@ -286,6 +308,19 @@
     <div class="scan-alt">
       <label class="photo"><input type="file" accept="image/*" capture="environment" id="photoIn">📸 ถ่ายรูปบาร์โค้ด</label>
       <div class="row"><input type="text" id="manual" placeholder="หรือพิมพ์เลขพัสดุ" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="useManual()">ตกลง</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- นำเข้า PDF -->
+<div class="ov hide" id="pdfOv">
+  <div class="sheet wide">
+    <h3><span>นำเข้าเลขพัสดุจาก PDF</span><button onclick="closePdf()">✕</button></h3>
+    <div id="pdfMsg" class="hint" style="padding:0 2px 8px"></div>
+    <div id="pdfRows"></div>
+    <div class="row pdf-act hide" id="pdfAct">
+      <button class="btn ghost" onclick="closePdf()">ยกเลิก</button>
+      <button class="btn" style="flex:1" id="pdfSave" onclick="savePdf()">บันทึกเลขพัสดุ</button>
     </div>
   </div>
 </div>
@@ -647,12 +682,157 @@
   document.addEventListener('click',()=>$('qsugg').classList.add('hide'));
   buildStatusChips(); paintDates();
   if(localStorage.getItem('hd_pin')) load(); else showGate();
+  // ---------- นำเข้าเลขพัสดุจาก PDF ----------
+  const PDFJS = 'https://unpkg.com/pdfjs-dist@3.11.174/build/';
+  let pdfLib = null, pdfRows = [];
+  function loadPdfLib(){
+    if(pdfLib) return Promise.resolve(pdfLib);
+    return new Promise((res,rej)=>{
+      const sc=document.createElement('script'); sc.src=PDFJS+'pdf.min.js';
+      sc.onload=()=>{ pdfLib=window.pdfjsLib; pdfLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'; res(pdfLib); };
+      sc.onerror=()=>rej(new Error('โหลดตัวอ่าน PDF ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่'));
+      document.head.appendChild(sc);
+    });
+  }
+  const digits = s => String(s||'').replace(/\D/g,'');
+  // หาเบอร์โทร (มีขีด/เว้นวรรคได้) พร้อมตำแหน่งในข้อความ
+  function findPhones(t){
+    const out=[]; const re=/(?:\+?66[\s-]?|0)(?:\d[\s-]?){8,9}/g; let m;
+    while((m=re.exec(t))){
+      let d=digits(m[0]); if(d.startsWith('66')) d='0'+d.slice(2);
+      if(/^0[689]\d{8}$/.test(d) || /^0[2-7]\d{7}$/.test(d)) out.push({v:d, i:m.index});
+    }
+    return out;
+  }
+  // รูปแบบเลขพัสดุของขนส่งหลักในไทย (ยิ่งบนยิ่งมั่นใจ)
+  const TRK_RE = [
+    /\b[A-Z]{2}\d{9}TH\b/g,                       // ไปรษณีย์ไทย / EMS
+    /\bTH\d{9,14}[A-Z]{0,2}\d{0,2}\b/g,           // Flash, Shopee SPX, J&T TH
+    /\b(?:KEX|KER|KBK|KEC|KRB|SHP)[A-Z0-9]{6,16}\b/g, // Kerry
+    /\b(?:LEX|LX|NV|NJV|BEST|DHL|SPX|CJ|SCG)[A-Z0-9]{6,18}\b/g,
+    /\b[A-Z]{2,5}\d{8,16}[A-Z]{0,3}\b/g,
+    /\b\d{12,15}\b/g                               // J&T / Best เลขล้วน
+  ];
+  function findTracks(t){
+    const out=[], seen={};
+    TRK_RE.forEach((re,rank)=>{ re.lastIndex=0; let m; while((m=re.exec(t))){ const v=m[0];
+      if(seen[v]) continue; if(/^0[689]\d{8}$/.test(v)) continue; seen[v]=1; out.push({v, i:m.index, rank}); } });
+    return out;
+  }
+  async function readPdf(file, onPage){
+    const lib=await loadPdfLib();
+    const doc=await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages=[];
+    for(let n=1;n<=doc.numPages;n++){
+      const pg=await doc.getPage(n); const tc=await pg.getTextContent();
+      pages.push(tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').toUpperCase());
+      if(onPage) onPage(n, doc.numPages);
+    }
+    return pages;
+  }
+  async function importPdf(files){
+    files=[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)); if(!files.length) return toast('กรุณาเลือกไฟล์ PDF','bad');
+    $('pdfOv').classList.remove('hide'); $('pdfAct').classList.add('hide'); $('pdfRows').innerHTML=''; pdfRows=[];
+    const msg=t=>$('pdfMsg').textContent=t;
+    try{
+      msg('กำลังโหลดรายการออเดอร์...');
+      const [all] = await Promise.all([ api('listLogistics', {}), loadPdfLib() ]);
+      const byPhone={}; all.forEach(o=>{ const d=digits(o.phone); (byPhone[d]=byPhone[d]||[]).push(o); });
+      let pages=[];
+      for(const f of files){ const p=await readPdf(f,(n,t)=>msg('กำลังอ่าน '+f.name+' หน้า '+n+'/'+t+'...')); pages=pages.concat(p.map((t,i)=>({t, file:f.name, page:i+1}))); }
+      const noText=pages.filter(p=>p.t.replace(/\s/g,'').length<10).length;
+      // เบอร์ที่โผล่เกือบทุกหน้า = เบอร์ผู้ส่ง (ร้าน) ไม่ใช้จับคู่
+      const cnt={}; pages.forEach(p=>{ new Set(findPhones(p.t).map(x=>x.v)).forEach(v=>cnt[v]=(cnt[v]||0)+1); });
+      const sender=v=>pages.length>=3 && cnt[v]>=pages.length*0.8 && !byPhone[v];
+      const rows=[];
+      pages.forEach(p=>{
+        const phones=findPhones(p.t).filter(x=>!sender(x.v));
+        const tracks=findTracks(p.t);
+        const matched=phones.filter(x=>byPhone[x.v]);
+        const used=new Set(), seenPh=new Set();
+        const list = matched.length ? matched : phones.slice(0,1);
+        list.forEach(ph=>{
+          if(seenPh.has(ph.v)) return; seenPh.add(ph.v);
+          // เลือกเลขพัสดุที่น่าเชื่อที่สุดและอยู่ใกล้เบอร์นี้ที่สุด
+          const cands=tracks.filter(t=>!used.has(t.v)).sort((a,b)=>(a.rank-b.rank)||(Math.abs(a.i-ph.i)-Math.abs(b.i-ph.i)));
+          const best=cands[0]; if(best) used.add(best.v);
+          const os=(byPhone[ph.v]||[]).filter(o=>o.status!=='ยกเลิก');
+          os.sort((a,b)=>((a.status==='รอจัดส่ง'?0:1)-(b.status==='รอจัดส่ง'?0:1)) || (b.date||'').localeCompare(a.date||''));
+          rows.push({ src:p.file+' หน้า '+p.page, phone:ph.v, orders:os, oi:0, track:best?best.v:'', cands:cands.map(c=>c.v) });
+        });
+        if(!list.length) rows.push({ src:p.file+' หน้า '+p.page, phone:'', orders:[], oi:0, track:(tracks[0]||{}).v||'', cands:tracks.map(c=>c.v) });
+      });
+      pdfRows=rows;
+      rows.forEach(r=>{ const o=r.orders[r.oi]; r.on = !!(o && r.track && trks(o).indexOf(r.track)<0); });
+      renderPdf();
+      const ok=rows.filter(r=>r.on).length;
+      msg('อ่าน '+pages.length+' หน้า · จับคู่ได้ '+ok+' รายการ'+(noText?' · มี '+noText+' หน้าที่ไม่มีตัวหนังสือ (เป็นรูปภาพ อ่านไม่ได้)':'')+' · ตรวจแล้วกดบันทึก');
+    }catch(e){ msg('อ่านไฟล์ไม่สำเร็จ: '+(e&&e.message||e)); }
+  }
+  function renderPdf(){
+    $('pdfRows').innerHTML = pdfRows.map((r,i)=>{
+      const o=r.orders[r.oi]; const have=o?trks(o):[];
+      let note='';
+      if(!r.phone) note='<small class="err">ไม่พบเบอร์โทรในหน้านี้</small>';
+      else if(!o) note='<small class="err">ไม่พบออเดอร์ที่ใช้เบอร์ '+esc(r.phone)+'</small>';
+      else if(have.indexOf(r.track)>=0) note='<small class="warn">มีเลขนี้อยู่แล้ว</small>';
+      else if(have.length) note='<small class="warn">มีเลขอยู่แล้ว '+have.length+' เลข · จะเพิ่มต่อท้าย</small>';
+      if(o && o.status!=='รอจัดส่ง') note+='<small class="warn">สถานะตอนนี้: '+esc(o.status)+'</small>';
+      const who = o ? (r.orders.length>1
+          ? '<select data-pi="'+i+'" data-k="oi">'+r.orders.map((x,k)=>'<option value="'+k+'"'+(k===r.oi?' selected':'')+'>'+esc(x.name)+' · รับ '+thDate(x.date)+' · '+esc(x.status)+'</option>').join('')+'</select>'
+          : '<b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<small>'+esc(o.items)+' · รับ '+thDate(o.date)+'</small>')
+        : '<b>'+(r.phone?esc(r.phone):'-')+'</b>';
+      const opts=[...new Set([r.track].concat(r.cands))].filter(Boolean);
+      const trk = opts.length>1
+        ? '<select data-pi="'+i+'" data-k="track">'+opts.map(v=>'<option'+(v===r.track?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
+        : '<input class="tin" data-pi="'+i+'" data-k="track" value="'+esc(r.track)+'" placeholder="ไม่พบเลขพัสดุ พิมพ์เองได้">';
+      return '<div class="pr'+(r.on?'':' bad')+'"><input type="checkbox" data-pi="'+i+'" data-k="on"'+(r.on?' checked':'')+(o?'':' disabled')+'>'+
+        '<div class="who">'+who+'<small>'+esc(r.src)+'</small>'+note+'</div><div>'+trk+'</div></div>';
+    }).join('') || '<div class="empty">ไม่พบข้อมูลในไฟล์</div>';
+    const n=pdfRows.filter(r=>r.on).length;
+    $('pdfAct').classList.toggle('hide', !pdfRows.length);
+    $('pdfSave').textContent='บันทึกเลขพัสดุ '+n+' รายการ'; $('pdfSave').disabled=!n;
+  }
+  $('pdfRows').addEventListener('change',e=>{
+    const el=e.target.closest('[data-pi]'); if(!el) return; const r=pdfRows[+el.dataset.pi], k=el.dataset.k;
+    if(k==='on') r.on=el.checked;
+    else if(k==='oi') r.oi=+el.value;
+    else if(k==='track'){ r.track=normT(el.value); const o=r.orders[r.oi]; if(o && r.track && !r.on) r.on=true; }
+    renderPdf();
+  });
+  function closePdf(){ $('pdfOv').classList.add('hide'); $('pdfIn').value=''; }
+  async function savePdf(){
+    const todo=pdfRows.filter(r=>r.on && r.orders[r.oi] && r.track);
+    if(!todo.length) return;
+    // รวมเลขของออเดอร์เดียวกัน (ลูกค้าคนเดียวหลายกล่อง)
+    const by={}; todo.forEach(r=>{ const o=r.orders[r.oi]; (by[o.id]=by[o.id]||{o, add:[]}).add.push(r.track); });
+    const ids=Object.keys(by); let done=0, fail=[];
+    const btn=$('pdfSave'); btn.disabled=true;
+    for(const id of ids){
+      btn.textContent='กำลังบันทึก '+(done+1)+'/'+ids.length+'...';
+      const {o, add}=by[id]; const list=[...new Set(trks(o).concat(add))];
+      try{ const r=await api('setTracking', id, list); o.tracking=r.tracking; done++; }
+      catch(e){ fail.push(o.name+': '+e.message); }
+    }
+    closePdf(); load();
+    if(fail.length) toast('บันทึกได้ '+done+' ออเดอร์ · ไม่สำเร็จ '+fail.length+' ('+fail[0]+')','bad');
+    else toast('บันทึกเลขพัสดุแล้ว '+done+' ออเดอร์','ok');
+  }
+  $('pdfIn').addEventListener('change',e=>importPdf(e.target.files));
+  ['dragenter','dragover'].forEach(ev=>$('pdfDrop').addEventListener(ev,e=>{ e.preventDefault(); $('pdfDrop').classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev=>$('pdfDrop').addEventListener(ev,e=>{ e.preventDefault(); $('pdfDrop').classList.remove('over'); }));
+  $('pdfDrop').addEventListener('drop',e=>importPdf(e.dataTransfer.files));
+  // ลากไฟล์ไปวางตรงไหนของหน้าก็ได้
+  document.addEventListener('dragover',e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  document.addEventListener('drop',e=>{ if(e.target.closest && e.target.closest('#pdfDrop')) return; if(e.dataTransfer && e.dataTransfer.files.length){ e.preventDefault(); importPdf(e.dataTransfer.files); } });
+  window.closePdf=closePdf; window.savePdf=savePdf;
+
   // ---------- ดึงหน้าลงเพื่อรีเฟรช + รีเฟรชเองเมื่อกลับมาเปิดแอป ----------
   function refreshNow(){
     if(!$('retView').classList.contains('hide')) return loadRecentReturns();
     return new Promise(res=>{ load(res); setTimeout(res,20000); });
   }
-  const ptrBusy = () => !$('gate').classList.contains('hide') || !$('scanOv').classList.contains('hide')
+  const ptrBusy = () => !$('gate').classList.contains('hide') || !$('scanOv').classList.contains('hide') || !$('pdfOv').classList.contains('hide')
     || [...document.querySelectorAll('[data-trk]')].some(i=>i.value.trim());
   if(window.initPullToRefresh) initPullToRefresh(refreshNow, { blocked: ptrBusy });
   let hiddenAt=0;
