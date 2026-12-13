@@ -302,7 +302,14 @@
       <label class="lbl">3. วันที่ตีกลับ และหมายเหตุ</label>
       <button class="datebtn" data-d="rDate"></button>
       <div style="height:8px"></div>
-      <textarea id="rNote" placeholder="หมายเหตุ เช่น ลูกค้าไม่รับสาย / ที่อยู่ไม่ถูกต้อง / ปฏิเสธรับ"></textarea>
+      <div class="chips" id="rReasons">
+        <button type="button" class="chip" data-rs="ลูกค้าไม่รับสาย">ลูกค้าไม่รับสาย</button>
+        <button type="button" class="chip" data-rs="ที่อยู่ไม่ถูกต้อง">ที่อยู่ไม่ถูกต้อง</button>
+        <button type="button" class="chip" data-rs="ปฏิเสธรับ">ปฏิเสธรับ</button>
+        <button type="button" class="chip" data-rs="ของเสียหาย">ของเสียหาย</button>
+        <button type="button" class="chip" data-rs="__other">อื่นๆ ระบุ...</button>
+      </div>
+      <textarea id="rNote" class="hide" placeholder="พิมพ์สาเหตุที่ตีกลับ (จำเป็น)"></textarea>
       <div style="height:10px"></div>
       <button class="btn red full" id="rSave" onclick="saveReturns()">บันทึกตีกลับ</button>
     </div>
@@ -729,12 +736,28 @@
   });
   $('rsugg').addEventListener('click',e=>{ const d=e.target.closest('[data-i]'); if(!d) return; addReturn(rRes[+d.dataset.i]); $('rq').value=''; $('rsugg').classList.add('hide'); });
 
+  // ---------- สาเหตุที่ตีกลับ (ปุ่มเลือก) ----------
+  let rReason='';
+  function paintReasons(){
+    document.querySelectorAll('#rReasons [data-rs]').forEach(b=>b.classList.toggle('on', b.dataset.rs===rReason));
+    $('rNote').classList.toggle('hide', rReason!=='__other');
+  }
+  $('rReasons').addEventListener('click',e=>{
+    const b=e.target.closest('[data-rs]'); if(!b) return;
+    rReason = (rReason===b.dataset.rs) ? '' : b.dataset.rs; paintReasons();
+    if(rReason==='__other') setTimeout(()=>$('rNote').focus(),50);
+  });
   function saveReturns(){
     if(!rItems.size) return toast('ยังไม่มีรายการตีกลับ','bad');
+    let note=rReason;
+    if(rReason==='__other'){
+      note=$('rNote').value.trim();
+      if(!note){ $('rNote').focus(); return toast('เลือก "อื่นๆ" ต้องพิมพ์สาเหตุด้วย','bad'); }
+    }
     const btn=$('rSave'); btn.disabled=true; btn.textContent='กำลังบันทึก...';
-    run('markReturned',[[...rItems.keys()], D.rDate, $('rNote').value], r=>{
+    run('markReturned',[[...rItems.keys()], D.rDate, note], r=>{
       btn.disabled=false; toast('บันทึกตีกลับ '+r.count+' รายการแล้ว','ok');
-      rItems.clear(); $('rNote').value=''; paintReturns(); loadRecentReturns();
+      rItems.clear(); $('rNote').value=''; rReason=''; paintReasons(); paintReturns(); loadRecentReturns();
     }, ()=>{ btn.disabled=false; paintReturns(); });
   }
   function loadRecentReturns(){
