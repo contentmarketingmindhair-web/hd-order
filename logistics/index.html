@@ -697,7 +697,7 @@
   const digits = s => String(s||'').replace(/\D/g,'');
   // หาเบอร์โทร (มีขีด/เว้นวรรคได้) พร้อมตำแหน่งในข้อความ
   function findPhones(t){
-    const out=[]; const re=/(?:\+?66[\s-]?|0)(?:\d[\s-]?){8,9}/g; let m;
+    const out=[]; const re=/(?<![\d-])(?:\+?66[\s-]?|0)(?:\d[\s-]?){8,9}(?![\d])/g; let m;
     while((m=re.exec(t))){
       let d=digits(m[0]); if(d.startsWith('66')) d='0'+d.slice(2);
       if(/^0[689]\d{8}$/.test(d) || /^0[2-7]\d{7}$/.test(d)) out.push({v:d, i:m.index});
