@@ -160,6 +160,26 @@
   .cal-d{height:40px;border:0;border-radius:10px;background:transparent;font-size:15px;color:var(--ink);cursor:pointer}
   .cal-d.today{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--brand-m)}
   .cal-d.on{background:var(--brand);color:#111;font-weight:600}
+  .rng{position:fixed;inset:0;z-index:70;background:#fff;display:flex;flex-direction:column}
+  .rng.hide{display:none}
+  .rng-box{display:flex;flex-direction:column;height:100%;width:100%;max-width:560px;margin:0 auto;min-height:0}
+  .rng-top{display:flex;align-items:center;gap:18px;padding:14px 18px;padding-top:calc(14px + env(safe-area-inset-top));box-shadow:0 2px 8px rgba(15,23,42,.06);position:relative;z-index:2;background:#fff}
+  .rng-top button{border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--ink);padding:4px}
+  .rng-top b{display:block;font-size:20px}
+  .rng-top small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+  .rng-wk{display:grid;grid-template-columns:repeat(7,1fr);background:#f1f5fb;text-align:center;font-weight:700;font-size:14px;padding:12px 0}
+  .rng-scroll{flex:1;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+  .rm-t{text-align:center;font-weight:700;font-size:17px;padding:22px 0 12px}
+  .rm-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}
+  .rd{position:relative;height:52px;border:0;background:transparent;font:inherit;font-size:18px;color:var(--ink);cursor:pointer;padding:0}
+  .rd.today::after{content:"";position:absolute;left:50%;bottom:9px;width:18px;height:3px;border-radius:2px;background:currentColor;transform:translateX(-50%)}
+  .rd.mid{background:var(--brand-l)}
+  .rd.sel{background:var(--brand);font-weight:700;color:#111}
+  .rd.sel.s{border-radius:12px 0 0 12px} .rd.sel.e{border-radius:0 12px 12px 0} .rd.sel.s.e,.rd.sel.one{border-radius:12px}
+  .rng-foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+  .rng-foot button{border:0;background:var(--brand-l);font:inherit;font-weight:600;font-size:14px;padding:9px 14px;border-radius:999px;cursor:pointer}
+  .rng-foot button.clr{background:#f1f5f9;color:var(--mute)}
+  @media(min-width:700px){ .rng{background:rgba(15,23,42,.55);align-items:center;justify-content:center} .rng-box{height:min(92vh,820px);border-radius:22px;background:#fff;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.3)} .rng-top{padding-top:14px} }
   .cal-t{font-weight:700;font-size:16px;margin-bottom:2px}
   .cal-hint{font-size:13px;color:var(--mute);margin-bottom:8px}
   .cal-hint b{color:var(--ink)}
@@ -333,6 +353,16 @@
   </div>
 </div>
 
+<!-- ปฏิทินเลือกช่วงวันที่ (เต็มหน้า) -->
+<div class="rng hide" id="rngOv">
+  <div class="rng-box">
+    <div class="rng-top"><button type="button" id="rngX" aria-label="ปิด">✕</button><div><b id="rngTitle">เลือกวันที่</b><small id="rngHint"></small></div></div>
+    <div class="rng-wk"><span>อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span>ส.</span></div>
+    <div class="rng-scroll" id="rngScroll"></div>
+    <div class="rng-foot"><button type="button" data-pp="today">วันนี้</button><button type="button" data-pp="yest">เมื่อวาน</button><button type="button" data-pp="7">7 วันล่าสุด</button><button type="button" data-pp="month">เดือนนี้</button><button type="button" class="clr" data-pp="clr">ไม่กำหนด</button></div>
+  </div>
+</div>
+
 <!-- ปฏิทิน -->
 <div class="ov hide" id="calOv">
   <div class="sheet"><div id="cal"></div></div>
@@ -416,7 +446,7 @@
   let calKey='', calY, calM, calMode='single', rKey='', rStart='', rEnd='', rPick=false;
   const ymd = d => d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
   const addDays = (n) => { const d=new Date(); d.setDate(d.getDate()+n); return ymd(d); };
-  function applyRange(a,b){ if(b<a){ const t=a; a=b; b=t; } D[rKey+'From']=a; D[rKey+'To']=b; rPick=false; $('calOv').classList.add('hide'); paintDates(); load(); }
+  function applyRange(a,b){ if(b<a){ const t=a; a=b; b=t; } D[rKey+'From']=a; D[rKey+'To']=b; rPick=false; $('rngOv').classList.add('hide'); paintDates(); load(); }
   document.addEventListener('click',e=>{
     const c=e.target.closest('[data-clr]');
     if(c){ e.stopPropagation(); D[c.dataset.clr]=''; paintDates(); return; }
@@ -425,14 +455,13 @@
     const rb=e.target.closest('[data-r]');
     if(rb){
       calMode='range'; rKey=rb.dataset.r; rStart=D[rKey+'From']; rEnd=D[rKey+'To']; rPick=false;
-      const [y,m]=(rStart||todayStr()).split('-').map(Number); calY=y; calM=m-1; renderCal(); $('calOv').classList.remove('hide'); return;
+      openRange(); return;
     }
     const b=e.target.closest('[data-d]'); if(!b) return;
     calMode='single'; calKey=b.dataset.d; const v=D[calKey]||todayStr(); const [y,m]=v.split('-').map(Number);
     calY=y; calM=m-1; renderCal(); $('calOv').classList.remove('hide');
   });
   function renderCal(){
-    if(calMode==='range') return renderRange();
     const sel=D[calKey], today=todayStr();
     const first=new Date(calY,calM,1).getDay(), days=new Date(calY,calM+1,0).getDate();
     let h='<div class="cal-h"><button type="button" data-nav="-1">‹</button><b>'+TH_MF[calM]+' '+(calY+543)+'</b><button type="button" data-nav="1">›</button></div><div class="cal-g">';
@@ -443,29 +472,41 @@
     h+='</div><div class="cal-f">'+(D_REQ[calKey]?'<span></span>':'<button type="button" class="clr" data-v="">ไม่กำหนด</button>')+'<button type="button" data-v="'+today+'">วันนี้</button></div>';
     $('cal').innerHTML=h;
   }
-  function renderRange(){
-    const today=todayStr();
-    const first=new Date(calY,calM,1).getDay(), days=new Date(calY,calM+1,0).getDate();
-    const title=rKey==='o'?'วันที่รับออเดอร์':'วันที่จัดส่ง';
-    let h='<div class="cal-t">'+title+'</div><div class="cal-hint">'+(rPick?'แตะ <b>วันสิ้นสุด</b> (แตะวันเดิมอีกครั้ง = วันเดียว)':'แตะ <b>วันเริ่มต้น</b> แล้วแตะ <b>วันสิ้นสุด</b>')+'</div>';
-    h+='<div class="cal-h"><button type="button" data-nav="-1">‹</button><b>'+TH_MF[calM]+' '+(calY+543)+'</b><button type="button" data-nav="1">›</button></div><div class="cal-g">';
-    h+=TH_D.map(d=>'<span class="cal-w">'+d+'</span>').join('');
-    for(let i=0;i<first;i++) h+='<span></span>';
-    const a=rStart, z=rEnd||(rPick?'':rStart);
-    for(let d=1;d<=days;d++){ const v=calY+'-'+pad2(calM+1)+'-'+pad2(d);
-      const edge=(v===a||v===z), mid=a&&z&&v>a&&v<z;
-      h+='<button type="button" class="cal-d'+(edge?' on':'')+(mid?' mid':'')+(v===today?' today':'')+'" data-rv="'+v+'">'+d+'</button>'; }
-    h+='</div><div class="cal-p"><button type="button" data-pp="today">วันนี้</button><button type="button" data-pp="yest">เมื่อวาน</button><button type="button" data-pp="7">7 วันล่าสุด</button><button type="button" data-pp="month">เดือนนี้</button><button type="button" class="clr" data-pp="clr">ไม่กำหนด</button></div>';
-    $('cal').innerHTML=h;
+  // ----- ปฏิทินช่วงวันที่ แบบเต็มหน้า เลื่อนดูหลายเดือน -----
+  function openRange(){
+    const now=new Date(), ty=now.getFullYear(), tm=now.getMonth();
+    let back=11;
+    if(rStart){ const [y,m]=rStart.split('-').map(Number); back=Math.max(back,(ty-y)*12+(tm-(m-1))); }
+    const today=todayStr(); let h='';
+    for(let i=back;i>=0;i--){
+      const d=new Date(ty,tm-i,1), y=d.getFullYear(), m=d.getMonth(), first=d.getDay(), days=new Date(y,m+1,0).getDate();
+      h+='<div class="rm" data-ym="'+y+'-'+pad2(m+1)+'"><div class="rm-t">'+TH_MF[m]+' '+y+'</div><div class="rm-g">';
+      for(let k=0;k<first;k++) h+='<span></span>';
+      for(let dd=1;dd<=days;dd++){ const v=y+'-'+pad2(m+1)+'-'+pad2(dd); h+='<button type="button" class="rd'+(v===today?' today':'')+'" data-rv="'+v+'">'+dd+'</button>'; }
+      h+='</div></div>';
+    }
+    $('rngScroll').innerHTML=h; $('rngTitle').textContent=rKey==='o'?'เลือกวันที่รับออเดอร์':'เลือกวันที่จัดส่ง';
+    paintRng(); $('rngOv').classList.remove('hide');
+    const tgt=rStart?$('rngScroll').querySelector('[data-rv="'+rStart+'"]'):null;
+    if(tgt) tgt.scrollIntoView({block:'center'}); else $('rngScroll').scrollTop=$('rngScroll').scrollHeight;
   }
-  $('calOv').addEventListener('click',e=>{
-    if(e.target===$('calOv')) return $('calOv').classList.add('hide');
-    const n=e.target.closest('[data-nav]');
-    if(n){ calM+=Number(n.dataset.nav); if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} return renderCal(); }
+  function paintRng(){
+    const a=rStart, z=rPick?'':(rEnd||rStart);
+    $('rngHint').textContent = rPick ? 'แตะวันสิ้นสุด (แตะวันเดิมอีกครั้ง = วันเดียว)' : 'แตะวันเริ่มต้น แล้วแตะวันสิ้นสุด';
+    $('rngScroll').querySelectorAll('.rd').forEach(b=>{
+      const v=b.dataset.rv, isS=a&&v===a, isE=z&&v===z, mid=a&&z&&v>a&&v<z;
+      b.classList.toggle('sel',!!(isS||isE)); b.classList.toggle('s',!!isS&&!!z&&z>a); b.classList.toggle('e',!!isE&&!!a&&z>a);
+      b.classList.toggle('one',!!(isS&&(!z||z===a))); b.classList.toggle('mid',!!mid);
+    });
+  }
+  function closeRange(){ $('rngOv').classList.add('hide'); rPick=false; }
+  $('rngX').onclick=closeRange;
+  $('rngOv').addEventListener('click',e=>{
+    if(e.target===$('rngOv')) return closeRange();
     const pp=e.target.closest('[data-pp]');
     if(pp){
       const k=pp.dataset.pp, t=todayStr();
-      if(k==='clr'){ D[rKey+'From']=D[rKey+'To']=''; $('calOv').classList.add('hide'); paintDates(); load(); return; }
+      if(k==='clr'){ D[rKey+'From']=D[rKey+'To']=''; closeRange(); paintDates(); load(); return; }
       if(k==='today') return applyRange(t,t);
       if(k==='yest'){ const y=addDays(-1); return applyRange(y,y); }
       if(k==='7') return applyRange(addDays(-6),t);
@@ -474,9 +515,14 @@
     const rv=e.target.closest('[data-rv]');
     if(rv){
       const v=rv.dataset.rv;
-      if(!rPick){ rStart=v; rEnd=''; rPick=true; return renderCal(); }
+      if(!rPick){ rStart=v; rEnd=''; rPick=true; return paintRng(); }
       return applyRange(rStart, v);
     }
+  });
+  $('calOv').addEventListener('click',e=>{
+    if(e.target===$('calOv')) return $('calOv').classList.add('hide');
+    const n=e.target.closest('[data-nav]');
+    if(n){ calM+=Number(n.dataset.nav); if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} return renderCal(); }
     const b=e.target.closest('[data-v]');
     if(b){ D[calKey]=b.dataset.v; $('calOv').classList.add('hide'); paintDates(); }
   });
@@ -886,7 +932,7 @@
     if(!$('retView').classList.contains('hide')) return loadRecentReturns();
     return new Promise(res=>{ load(res); setTimeout(res,20000); });
   }
-  const ptrBusy = () => !$('gate').classList.contains('hide') || !$('scanOv').classList.contains('hide') || !$('pdfOv').classList.contains('hide')
+  const ptrBusy = () => !$('gate').classList.contains('hide') || !$('scanOv').classList.contains('hide') || !$('pdfOv').classList.contains('hide') || !$('rngOv').classList.contains('hide')
     || [...document.querySelectorAll('[data-trk]')].some(i=>i.value.trim());
   if(window.initPullToRefresh) initPullToRefresh(refreshNow, { blocked: ptrBusy });
   let hiddenAt=0;
