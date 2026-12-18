@@ -900,7 +900,8 @@
       rows.forEach(r=>{ const o=r.orders[r.oi]; r.on = !!(o && r.track && trks(o).indexOf(r.track)<0); });
       renderPdf();
       const ok=rows.filter(r=>r.on).length;
-      msg('อ่าน '+pages.length+' หน้า · จับคู่ได้ '+ok+' รายการ'+(noText?' · มี '+noText+' หน้าที่ไม่มีตัวหนังสือ (เป็นรูปภาพ อ่านไม่ได้)':'')+' · ตรวจแล้วกดบันทึก');
+      const dup=rows.filter(r=>{ const o=r.orders[r.oi]; return o && r.track && trks(o).indexOf(r.track)>=0; }).length;
+      msg('อ่าน '+pages.length+' หน้า · จับคู่ใหม่ได้ '+ok+' รายการ'+(dup?' · ข้าม '+dup+' รายการที่มีเลขนี้อยู่แล้ว':'')+(noText?' · มี '+noText+' หน้าที่ไม่มีตัวหนังสือ (เป็นรูปภาพ อ่านไม่ได้)':'')+' · ตรวจแล้วกดบันทึก');
     }catch(e){ msg('อ่านไฟล์ไม่สำเร็จ: '+(e&&e.message||e)); }
   }
   function renderPdf(){
