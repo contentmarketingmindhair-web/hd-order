@@ -139,7 +139,10 @@
   .pr small{display:block;color:var(--mute);font-size:12px}
   .pr .who b{font-weight:600}
   .pr select,.pr .tin{width:100%;min-height:38px;padding:6px 8px;font:600 14px ui-monospace,Menlo,monospace;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+  .pr .dt{margin-top:6px;width:100%;min-height:36px;padding:4px 8px;font:600 13px inherit;border:1.5px solid var(--line);border-radius:10px;background:#fff}
   .pr.bad{opacity:.6}
+  .shipchk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;padding:2px 2px 10px}
+  .shipchk input{width:20px;height:20px;accent-color:#111}
   .pr .warn{color:#b45309}
   .pr .err{color:#be123c}
   .pdf-sum{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -353,7 +356,8 @@
     <h3><span>นำเข้าเลขพัสดุจาก PDF</span><button onclick="closePdf()">✕</button></h3>
     <div id="pdfMsg" class="hint" style="padding:0 2px 8px"></div>
     <div id="pdfRows"></div>
-    <div class="row pdf-act hide" id="pdfAct">
+    <div class="row pdf-act hide" id="pdfAct" style="flex-wrap:wrap">
+      <label class="shipchk" style="flex-basis:100%"><input type="checkbox" id="pdfShip" checked> ตั้งเป็น "จัดส่งแล้ว" ตามวันที่ในใบด้วย</label>
       <button class="btn ghost" onclick="closePdf()">ยกเลิก</button>
       <button class="btn" style="flex:1" id="pdfSave" onclick="savePdf()">บันทึกเลขพัสดุ</button>
     </div>
@@ -842,6 +846,13 @@
       if(seen[v]) continue; if(/^0[689]\d{8}$/.test(v)) continue; seen[v]=1; out.push({v, i:m.index, rank}); } });
     return out;
   }
+  // วันที่จัดส่งในใบ = "เวลาพิมพ์ : 2569-12-12 ..." (ปี พ.ศ. หรือ ค.ศ.) -> yyyy-mm-dd
+  function findShipDate(t){
+    const m=/(\d{4})-(\d{2})-(\d{2})/.exec(t); if(!m) return '';
+    let y=+m[1]; if(y>2400) y-=543; const mo=+m[2], d=+m[3];
+    if(y<2000||y>2100||mo<1||mo>12||d<1||d>31) return '';
+    return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  }
   async function readPdf(file, onPage){
     const lib=await loadPdfLib();
     const doc=await lib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -881,9 +892,9 @@
           const best=cands[0]; if(best) used.add(best.v);
           const os=(byPhone[ph.v]||[]).filter(o=>o.status!=='ยกเลิก');
           os.sort((a,b)=>((a.status==='รอจัดส่ง'?0:1)-(b.status==='รอจัดส่ง'?0:1)) || (b.date||'').localeCompare(a.date||''));
-          rows.push({ src:p.file+' หน้า '+p.page, phone:ph.v, orders:os, oi:0, track:best?best.v:'', cands:cands.map(c=>c.v) });
+          rows.push({ src:p.file+' หน้า '+p.page, phone:ph.v, orders:os, oi:0, track:best?best.v:'', cands:cands.map(c=>c.v), date:findShipDate(p.t) });
         });
-        if(!list.length) rows.push({ src:p.file+' หน้า '+p.page, phone:'', orders:[], oi:0, track:(tracks[0]||{}).v||'', cands:tracks.map(c=>c.v) });
+        if(!list.length) rows.push({ src:p.file+' หน้า '+p.page, phone:'', orders:[], oi:0, track:(tracks[0]||{}).v||'', cands:tracks.map(c=>c.v), date:findShipDate(p.t) });
       });
       pdfRows=rows;
       rows.forEach(r=>{ const o=r.orders[r.oi]; r.on = !!(o && r.track && trks(o).indexOf(r.track)<0); });
@@ -910,7 +921,7 @@
         ? '<select data-pi="'+i+'" data-k="track">'+opts.map(v=>'<option'+(v===r.track?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
         : '<input class="tin" data-pi="'+i+'" data-k="track" value="'+esc(r.track)+'" placeholder="ไม่พบเลขพัสดุ พิมพ์เองได้">';
       return '<div class="pr'+(r.on?'':' bad')+'"><input type="checkbox" data-pi="'+i+'" data-k="on"'+(r.on?' checked':'')+(o?'':' disabled')+'>'+
-        '<div class="who">'+who+'<small>'+esc(r.src)+'</small>'+note+'</div><div>'+trk+'</div></div>';
+        '<div class="who">'+who+'<small>'+esc(r.src)+'</small>'+note+'</div><div>'+trk+'<input type="date" class="dt" data-pi="'+i+'" data-k="date" value="'+esc(r.date||'')+'" title="วันที่จัดส่ง"></div></div>';
     }).join('') || '<div class="empty">ไม่พบข้อมูลในไฟล์</div>';
     const n=pdfRows.filter(r=>r.on).length;
     $('pdfAct').classList.toggle('hide', !pdfRows.length);
@@ -920,6 +931,7 @@
     const el=e.target.closest('[data-pi]'); if(!el) return; const r=pdfRows[+el.dataset.pi], k=el.dataset.k;
     if(k==='on') r.on=el.checked;
     else if(k==='oi') r.oi=+el.value;
+    else if(k==='date') r.date=el.value;
     else if(k==='track'){ r.track=normT(el.value); const o=r.orders[r.oi]; if(o && r.track && !r.on) r.on=true; }
     renderPdf();
   });
@@ -929,17 +941,29 @@
     if(!todo.length) return;
     // รวมเลขของออเดอร์เดียวกัน (ลูกค้าคนเดียวหลายกล่อง)
     const by={}; todo.forEach(r=>{ const o=r.orders[r.oi]; (by[o.id]=by[o.id]||{o, add:[]}).add.push(r.track); });
-    const ids=Object.keys(by); let done=0, fail=[];
+    const ids=Object.keys(by); let done=0, fail=[]; const okIds=new Set();
     const btn=$('pdfSave'); btn.disabled=true;
     for(const id of ids){
       btn.textContent='กำลังบันทึก '+(done+1)+'/'+ids.length+'...';
       const {o, add}=by[id]; const list=[...new Set(trks(o).concat(add))];
-      try{ const r=await api('setTracking', id, list); o.tracking=r.tracking; done++; }
+      try{ const r=await api('setTracking', id, list); o.tracking=r.tracking; done++; okIds.add(id); }
       catch(e){ fail.push(o.name+': '+e.message); }
+    }
+    // ตั้งสถานะ "จัดส่งแล้ว" ตามวันที่ในใบ (เฉพาะออเดอร์ที่ยัง "รอจัดส่ง" และบันทึกเลขสำเร็จ)
+    let shipped=0;
+    if($('pdfShip').checked){
+      const byDate={};
+      ids.forEach(id=>{ const {o}=by[id]; if(!okIds.has(id) || o.status!=='รอจัดส่ง') return;
+        const rr=todo.filter(r=>r.orders[r.oi].id===id && r.date).sort((a,b)=>a.date<b.date?1:-1)[0];
+        const d=(rr&&rr.date)||D.shipDate; (byDate[d]=byDate[d]||[]).push(id); });
+      for(const d of Object.keys(byDate)){
+        try{ const r=await api('markShipped', byDate[d], d); shipped+=r.count; }
+        catch(e){ fail.push('จัดส่ง '+d+': '+e.message); }
+      }
     }
     closePdf(); load();
     if(fail.length) toast('บันทึกได้ '+done+' ออเดอร์ · ไม่สำเร็จ '+fail.length+' ('+fail[0]+')','bad');
-    else toast('บันทึกเลขพัสดุแล้ว '+done+' ออเดอร์','ok');
+    else toast('บันทึกเลขพัสดุแล้ว '+done+' ออเดอร์'+(shipped?' · ตั้งเป็นจัดส่งแล้ว '+shipped:''),'ok');
   }
   $('pdfIn').addEventListener('change',e=>importPdf(e.target.files));
   ['dragenter','dragover'].forEach(ev=>$('pdfDrop').addEventListener(ev,e=>{ e.preventDefault(); $('pdfDrop').classList.add('over'); }));
