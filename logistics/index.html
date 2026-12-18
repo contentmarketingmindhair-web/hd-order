@@ -358,6 +358,7 @@
     <div id="pdfRows"></div>
     <div class="row pdf-act hide" id="pdfAct" style="flex-wrap:wrap">
       <label class="shipchk" style="flex-basis:100%"><input type="checkbox" id="pdfShip" checked> ตั้งเป็น "จัดส่งแล้ว" ตามวันที่ในใบด้วย</label>
+      <label class="shipchk" style="flex-basis:100%"><input type="checkbox" id="pdfDup"> รวมแถวที่มีเลขพัสดุนี้อยู่แล้วด้วย (อัปเดตวันที่จัดส่งใหม่ ไม่เพิ่มเลขซ้ำ)</label>
       <button class="btn ghost" onclick="closePdf()">ยกเลิก</button>
       <button class="btn" style="flex:1" id="pdfSave" onclick="savePdf()">บันทึกเลขพัสดุ</button>
     </div>
@@ -928,6 +929,10 @@
     $('pdfAct').classList.toggle('hide', !pdfRows.length);
     $('pdfSave').textContent='บันทึกเลขพัสดุ '+n+' รายการ'; $('pdfSave').disabled=!n;
   }
+  $('pdfDup').addEventListener('change',e=>{
+    pdfRows.forEach(r=>{ const o=r.orders[r.oi]; if(o && r.track && trks(o).indexOf(r.track)>=0) r.on=e.target.checked; });
+    renderPdf();
+  });
   $('pdfRows').addEventListener('change',e=>{
     const el=e.target.closest('[data-pi]'); if(!el) return; const r=pdfRows[+el.dataset.pi], k=el.dataset.k;
     if(k==='on') r.on=el.checked;
@@ -936,7 +941,7 @@
     else if(k==='track'){ r.track=normT(el.value); const o=r.orders[r.oi]; if(o && r.track && !r.on) r.on=true; }
     renderPdf();
   });
-  function closePdf(){ $('pdfOv').classList.add('hide'); $('pdfIn').value=''; }
+  function closePdf(){ $('pdfOv').classList.add('hide'); $('pdfIn').value=''; $('pdfDup').checked=false; }
   async function savePdf(){
     const todo=pdfRows.filter(r=>r.on && r.orders[r.oi] && r.track);
     if(!todo.length) return;
@@ -954,7 +959,7 @@
     let shipped=0;
     if($('pdfShip').checked){
       const byDate={};
-      ids.forEach(id=>{ const {o}=by[id]; if(!okIds.has(id) || o.status!=='รอจัดส่ง') return;
+      ids.forEach(id=>{ const {o}=by[id]; if(!okIds.has(id) || (o.status!=='รอจัดส่ง' && o.status!=='จัดส่งแล้ว')) return;
         const rr=todo.filter(r=>r.orders[r.oi].id===id && r.date).sort((a,b)=>a.date<b.date?1:-1)[0];
         const d=(rr&&rr.date)||D.shipDate; (byDate[d]=byDate[d]||[]).push(id); });
       for(const d of Object.keys(byDate)){
